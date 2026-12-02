@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-label="How DOMit works: browser tab to side panel to local bridge to Claude Code, which edits the repo; the dev server hot-reloads the page">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8A3FFC"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2E6BFF"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="410" rx="24" fill="#FBFBFD"/>
+  <rect x=".5" y=".5" width="1199" height="409" rx="23.5" fill="none" stroke="#E3E5EC"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <!-- Nodes: x = 40, 270, 500, 730, 960 ; width 200 -->
+    <g>
+      <rect x="40" y="96" width="200" height="164" rx="16" fill="#FFFFFF" stroke="#E3E5EC" stroke-width="1.5"/>
+      <rect x="40" y="96" width="200" height="6" rx="3" fill="#2E6BFF"/>
+      <text x="60" y="134" font-size="12" font-weight="700" fill="#2E6BFF" letter-spacing="1">1 · BROWSER TAB</text>
+      <text x="60" y="160" font-size="17" font-weight="700" fill="#1A1C24">Your running app</text>
+      <text x="60" y="186" font-size="13" fill="#5B6072">picker.js picks elements,</text>
+      <text x="60" y="204" font-size="13" fill="#5B6072">text and shadow DOM.</text>
+      <text x="60" y="222" font-size="13" fill="#5B6072">probe.js reads framework</text>
+      <text x="60" y="240" font-size="13" fill="#5B6072">source hints.</text>
+    </g>
+    <g>
+      <rect x="270" y="96" width="200" height="164" rx="16" fill="#FFFFFF" stroke="#E3E5EC" stroke-width="1.5"/>
+      <rect x="270" y="96" width="200" height="6" rx="3" fill="#8A3FFC"/>
+      <text x="290" y="134" font-size="12" font-weight="700" fill="#8A3FFC" letter-spacing="1">2 · SIDE PANEL</text>
+      <text x="290" y="160" font-size="17" font-weight="700" fill="#1A1C24">Chat with Claude</text>
+      <text x="290" y="186" font-size="13" fill="#5B6072">Selection, attachments,</text>
+      <text x="290" y="204" font-size="13" fill="#5B6072">/ commands, @ files, plan</text>
+      <text x="290" y="222" font-size="13" fill="#5B6072">mode, permission cards,</text>
+      <text x="290" y="240" font-size="13" fill="#5B6072">diffs and usage.</text>
+    </g>
+    <g>
+      <rect x="500" y="96" width="200" height="164" rx="16" fill="#1A1C24"/>
+      <text x="520" y="134" font-size="12" font-weight="700" fill="#C9A8FF" letter-spacing="1">3 · LOCAL BRIDGE</text>
+      <text x="520" y="160" font-size="17" font-weight="700" fill="#FFFFFF">127.0.0.1:7777</text>
+      <text x="520" y="186" font-size="13" fill="#B7BBCB">Maps the page's origin</text>
+      <text x="520" y="204" font-size="13" fill="#B7BBCB">to its repo, snapshots</text>
+      <text x="520" y="222" font-size="13" fill="#B7BBCB">for Undo, streams NDJSON.</text>
+      <text x="520" y="240" font-size="13" fill="#B7BBCB">Zero dependencies.</text>
+    </g>
+    <g>
+      <rect x="730" y="96" width="200" height="164" rx="16" fill="#FFFFFF" stroke="#E3E5EC" stroke-width="1.5"/>
+      <rect x="730" y="96" width="200" height="6" rx="3" fill="#D97757"/>
+      <text x="750" y="134" font-size="12" font-weight="700" fill="#B85C3D" letter-spacing="1">4 · CLAUDE CODE</text>
+      <text x="750" y="160" font-size="17" font-weight="700" fill="#1A1C24">Edits the source</text>
+      <text x="750" y="186" font-size="13" fill="#5B6072">claude -p in your repo,</text>
+      <text x="750" y="204" font-size="13" fill="#5B6072">your account. Reads only</text>
+      <text x="750" y="222" font-size="13" fill="#5B6072">the files it needs, asks</text>
+      <text x="750" y="240" font-size="13" fill="#5B6072">before risky tools.</text>
+    </g>
+    <g>
+      <rect x="960" y="96" width="200" height="164" rx="16" fill="#FFFFFF" stroke="#E3E5EC" stroke-width="1.5"/>
+      <rect x="960" y="96" width="200" height="6" rx="3" fill="#1F8A5B"/>
+      <text x="980" y="134" font-size="12" font-weight="700" fill="#1F8A5B" letter-spacing="1">5 · DEV SERVER</text>
+      <text x="980" y="160" font-size="17" font-weight="700" fill="#1A1C24">You see the change</text>
+      <text x="980" y="186" font-size="13" fill="#5B6072">Hot reload, an after-edit</text>
+      <text x="980" y="204" font-size="13" fill="#5B6072">command (build, deploy),</text>
+      <text x="980" y="222" font-size="13" fill="#5B6072">or a page reload for</text>
+      <text x="980" y="240" font-size="13" fill="#5B6072">file:// pages.</text>
+    </g>
+
+    <!-- Forward arrows -->
+    <g stroke="#8A3FFC" stroke-width="2.5" fill="none">
+      <line x1="242" y1="178" x2="266" y2="178" marker-end="url(#arrow)"/>
+      <line x1="472" y1="178" x2="496" y2="178" marker-end="url(#arrow)"/>
+      <line x1="702" y1="178" x2="726" y2="178" marker-end="url(#arrow)"/>
+      <line x1="932" y1="178" x2="956" y2="178" marker-end="url(#arrow)"/>
+    </g>
+    <text x="40" y="60" font-size="22" font-weight="800" fill="#1A1C24" letter-spacing="-.5">How DOM<tspan fill="#8A3FFC">it</tspan> works</text>
+    <text x="244" y="60" font-size="15" fill="#5B6072">Pick → ask → edit → reload. Everything runs on your machine, with your own Claude Code sign-in.</text>
+
+    <!-- Return loop -->
+    <path d="M1060 264 V332 a14 14 0 0 1 -14 14 H154 a14 14 0 0 1 -14 -14 V264" stroke="#2E6BFF" stroke-width="2.5" fill="none" stroke-dasharray="8 6" marker-end="url(#arrowBlue)"/>
+    <rect x="470" y="332" width="260" height="28" rx="14" fill="#E8EFFF"/>
+    <text x="600" y="351" text-anchor="middle" font-size="13" font-weight="600" fill="#2E6BFF">Page updates · selection is re-found</text>
+  </g>
+</svg>

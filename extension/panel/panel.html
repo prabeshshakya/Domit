@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOMit</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="bar">
+    <button class="conn" id="conn" type="button" aria-describedby="conn-detail" title="Check again">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="conn-label">Checking bridge…</span>
+    </button>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" type="button" id="tab-chat" aria-selected="true" aria-controls="view-chat">Chat</button>
+      <button role="tab" type="button" id="tab-history" aria-selected="false" aria-controls="view-history">History</button>
+      <button role="tab" type="button" id="tab-usage" aria-selected="false" aria-controls="view-usage">Usage</button>
+    </nav>
+    <button class="icon" id="new-chat" type="button" aria-label="New chat" title="New chat">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-7.5 7.5-3.3.8.8-3.3 7-7zM4 4h6v1.6H4.6v9.8h9.8V10H16v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg>
+    </button>
+    <button class="icon" id="open-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11.3 1.6l.4 2.2c.5.2 1 .5 1.4.8l2.1-.8 1.3 2.3-1.7 1.4a6 6 0 0 1 0 1.7l1.7 1.4-1.3 2.3-2.1-.8c-.4.3-.9.6-1.4.8l-.4 2.2H8.7l-.4-2.2c-.5-.2-1-.5-1.4-.8l-2.1.8-1.3-2.3 1.7-1.4a6 6 0 0 1 0-1.7L3.5 6.1l1.3-2.3 2.1.8c.4-.3.9-.6 1.4-.8l.4-2.2h2.6zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+    </button>
+  </header>
+  <p class="conn-detail" id="conn-detail" hidden></p>
+
+  <section class="settings" id="settings" hidden>
+    <label>Bridge address
+      <input id="bridge-url" type="url" spellcheck="false" placeholder="http://127.0.0.1:7777">
+    </label>
+    <label>Token
+      <input id="bridge-token" type="password" spellcheck="false" autocomplete="off" placeholder="Shown when the bridge starts">
+    </label>
+    <label class="check"><input id="opt-reload" type="checkbox"> Reload the page after each edit
+      <small>For stacks without hot reload, such as PHP, Django or Rails. HTML files opened from disk always reload.</small>
+    </label>
+    <label class="check"><input id="opt-ask" type="checkbox"> Ask me before other tools run
+      <small>Claude can read and edit files on its own. Anything else, such as a shell command, waits for Allow in this panel. Off: those are refused.</small>
+    </label>
+    <label>Spending cap per request (USD)
+      <input id="opt-budget" type="number" min="0" step="0.25" placeholder="No cap">
+      <small>Claude Code stops a request once it has spent this much.</small>
+    </label>
+    <label class="check"><input id="opt-mcp" type="checkbox"> Load my MCP servers
+      <small>Off keeps each request smaller and faster.</small>
+    </label>
+    <button class="secondary" id="save-settings" type="button">Save and reconnect</button>
+  </section>
+
+  <section class="project" id="project" aria-label="Project for this page" hidden>
+    <div class="project-line">
+      <span class="project-path" id="project-path-label"></span>
+      <button class="link" id="change-project" type="button">Wrong folder?</button>
+    </div>
+    <p class="project-detail" id="project-detail"></p>
+    <form class="project-form" id="project-form" hidden>
+      <p class="form-title">Project folder for <span id="project-host"></span></p>
+      <button class="primary choose" id="choose-folder" type="button">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2 5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5z"/></svg>
+        <span>Choose folder…</span>
+      </button>
+      <ul class="recent" id="recent-folders" aria-label="Recent folders"></ul>
+      <details class="paste">
+        <summary>Or paste a path</summary>
+        <div class="paste-row">
+          <input id="project-input" type="text" spellcheck="false" autocomplete="off" placeholder="/Users/you/code/my-app" aria-label="Folder path">
+          <button class="secondary" type="submit">Use</button>
+        </div>
+      </details>
+      <div class="form-actions">
+        <button class="link" id="reset-project" type="button" hidden>Go back to automatic</button>
+        <button class="link" id="cancel-project" type="button">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Chat -->
+  <main class="view chat-view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div class="thread" id="thread" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h1>What should change?</h1>
+        <p>Pick anything on the page, then describe the change. Or just ask about the code.</p>
+        <ul class="tips">
+          <li><kbd>/</kbd> commands, <kbd>@</kbd> to mention a file</li>
+          <li>Paste or drop images and files to attach them</li>
+          <li>Turn on <b>Plan</b> to review a plan before anything changes</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="dock">
+      <section class="unavailable" id="unavailable" hidden>
+        <p id="unavailable-text">DOMit isn't running on this page.</p>
+        <button class="secondary" id="enable-site" type="button">Allow on this site</button>
+      </section>
+
+      <section class="selection" id="selection" aria-label="Selection">
+        <div class="pick-row" id="pick-row">
+          <button class="pick-btn" id="pick" type="button" aria-pressed="false" title="Start or stop picking (⌥⇧E)">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 2l12 6.5-5.2 1.3L7.5 15 3 2z"/></svg>
+            <span id="pick-label">Pick</span>
+          </button>
+          <div class="segmented" role="group" aria-label="Selection mode">
+            <button type="button" id="mode-element" aria-pressed="true">Elements</button>
+            <button type="button" id="mode-text" aria-pressed="false">Text</button>
+          </div>
+          <span class="sel-count" id="sel-count"></span>
+          <button class="link" id="clear" type="button" hidden>Clear</button>
+        </div>
+        <ol class="items" id="items"></ol>
+      </section>
+
+      <form class="composer" id="composer">
+        <ul class="attachments" id="attachments" aria-label="Attachments" hidden></ul>
+        <div class="input-wrap">
+          <label class="visually-hidden" for="request">Message</label>
+          <textarea id="request" rows="1" placeholder="Describe a change, or ask a question…"></textarea>
+          <ul class="popup" id="popup" role="listbox" hidden></ul>
+        </div>
+        <div class="toolbar">
+          <button class="icon" id="attach" type="button" aria-label="Attach files" title="Attach images or files">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M13.5 4.5a2.5 2.5 0 0 0-3.5 0L4.6 9.9a4 4 0 0 0 5.6 5.7l5.3-5.4 1.1 1.1-5.3 5.4a5.6 5.6 0 0 1-7.9-7.9L8.8 3.4a4 4 0 0 1 5.7 5.7l-5.4 5.3a2.4 2.4 0 0 1-3.4-3.4l5-4.9 1.1 1.1-5 4.9a.9.9 0 0 0 1.3 1.3l5.4-5.4a2.5 2.5 0 0 0 0-3.5z"/></svg>
+          </button>
+          <input type="file" id="file-input" multiple hidden>
+          <button class="chip-toggle" id="plan-toggle" type="button" aria-pressed="false" title="Plan first: Claude proposes a plan and waits for your approval before changing files">Plan</button>
+          <label class="chip-toggle" title="Attach a screenshot of each selected item"><input id="opt-shot" type="checkbox"> Screenshots</label>
+          <details class="model-pop" id="model-pop">
+            <summary id="model-summary">Model</summary>
+            <div class="model-panel">
+              <label>Model <select id="model-family"></select></label>
+              <label>Version <select id="model-version"></select></label>
+              <label>Effort <select id="model-effort"></select></label>
+              <input id="model-custom" class="model-custom" type="text" spellcheck="false" autocomplete="off" placeholder="Model ID, for example claude-opus-5-5" hidden>
+              <p class="model-note" id="model-note" hidden></p>
+            </div>
+          </details>
+          <span class="spacer"></span>
+          <details class="more" id="more">
+            <summary aria-label="More actions" title="More actions">⋯</summary>
+            <div class="menu">
+              <button type="button" id="copy">Copy prompt</button>
+              <button type="button" id="send-editor">Send to VS Code</button>
+            </div>
+          </details>
+          <button class="send" id="send" type="submit" aria-label="Send" title="Send (Enter)">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 3l6 6-1.4 1.4L11 6.8V17H9V6.8L5.4 10.4 4 9z"/></svg>
+          </button>
+          <button class="stop" id="stop" type="button" aria-label="Stop" title="Stop" hidden>
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <p class="ctx-status" id="ctx-status"></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- History -->
+  <main class="view list-view" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <div class="view-head">
+      <input id="history-search" type="search" placeholder="Search conversations" aria-label="Search conversations">
+    </div>
+    <p class="view-note" id="history-note"></p>
+    <div id="history-list" class="history-list"></div>
+  </main>
+
+  <!-- Usage -->
+  <main class="view list-view" id="view-usage" role="tabpanel" aria-labelledby="tab-usage" hidden>
+    <div class="view-head usage-head">
+      <div class="segmented four" role="group" aria-label="Range" id="usage-range">
+        <button type="button" data-days="1" aria-pressed="false">Today</button>
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="0" aria-pressed="false">All</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Scope" id="usage-scope">
+        <button type="button" data-scope="project" aria-pressed="true">This project</button>
+        <button type="button" data-scope="all" aria-pressed="false">All projects</button>
+      </div>
+    </div>
+    <div id="usage-body"></div>
+  </main>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

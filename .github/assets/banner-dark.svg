@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="DOMit — point at it, just DOM it">
+  <defs>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8A3FFC"/>
+      <stop offset="1" stop-color="#2E6BFF"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8A3FFC" stop-opacity="0"/>
+      <stop offset="1" stop-color="#A879FF" stop-opacity=".16"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#FFFFFF" fill-opacity=".06"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="360" rx="24" fill="#16171D"/>
+  <rect width="1280" height="360" rx="24" fill="url(#dots)"/>
+  <rect x="640" width="640" height="360" rx="24" fill="url(#glow)"/>
+  <rect x=".5" y=".5" width="1279" height="359" rx="23.5" fill="none" stroke="#2C2F3B"/>
+
+  <!-- Mark -->
+  <g transform="translate(72 112)">
+    <rect width="128" height="128" rx="30" fill="url(#mark)"/>
+    <rect x="22" y="28" width="62" height="46" rx="9" fill="#FFFFFF" fill-opacity=".14" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="9 6" stroke-linecap="round"/>
+    <circle cx="84" cy="28" r="14" fill="#FFFFFF"/>
+    <text x="84" y="34" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#8A3FFC">1</text>
+    <path d="M64 56 L64 104 L75.5 93 L84 110 L93.5 105.5 L85 89 L101 89 Z" fill="#FFFFFF" stroke="#2A1B6E" stroke-width="3.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Wordmark -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="232" y="178" font-size="68" font-weight="800" fill="#E7E9F0" letter-spacing="-2">DOM<tspan fill="#C9A8FF">it</tspan></text>
+    <text x="234" y="222" font-size="25" font-weight="500" fill="#9BA0B3">Point at it. Just DOM it.</text>
+    <g font-size="15" font-weight="600">
+      <rect x="234" y="248" width="150" height="32" rx="16" fill="#2A2140"/>
+      <text x="309" y="269" text-anchor="middle" fill="#C9A8FF">Chrome extension</text>
+      <rect x="394" y="248" width="118" height="32" rx="16" fill="#18264A"/>
+      <text x="453" y="269" text-anchor="middle" fill="#8DB0FF">Local bridge</text>
+      <rect x="522" y="248" width="122" height="32" rx="16" fill="#252733"/>
+      <text x="583" y="269" text-anchor="middle" fill="#E7E9F0">Claude Code</text>
+    </g>
+  </g>
+
+  <!-- Mini page mock -->
+  <g transform="translate(790 58)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <rect width="420" height="244" rx="14" fill="#FFFFFF" stroke="#E3E5EC"/>
+    <path d="M0 14 a14 14 0 0 1 14 -14 h392 a14 14 0 0 1 14 14 v20 h-420 z" fill="#F3F4F8"/>
+    <circle cx="20" cy="17" r="5" fill="#FF6B5E"/><circle cx="37" cy="17" r="5" fill="#E0A33A"/><circle cx="54" cy="17" r="5" fill="#4CC38A"/>
+    <rect x="76" y="9" width="200" height="16" rx="8" fill="#FFFFFF"/>
+    <text x="88" y="21" font-size="11" fill="#8A8FA3">localhost:5173</text>
+
+    <rect x="28" y="56" width="120" height="10" rx="5" fill="#E3E5EC"/>
+    <!-- selected heading -->
+    <rect x="22" y="80" width="250" height="46" rx="6" fill="#F1E9FF" fill-opacity=".6" stroke="#8A3FFC" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="34" y="112" font-size="24" font-weight="800" fill="#1A1C24">Plan your next trip</text>
+    <circle cx="272" cy="80" r="11" fill="#8A3FFC"/>
+    <text x="272" y="85" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">1</text>
+    <rect x="28" y="140" width="300" height="9" rx="4.5" fill="#E3E5EC"/>
+    <rect x="28" y="156" width="240" height="9" rx="4.5" fill="#E3E5EC"/>
+    <!-- hovered button -->
+    <rect x="24" y="182" width="112" height="40" rx="10" fill="none" stroke="#2E6BFF" stroke-width="2"/>
+    <rect x="28" y="186" width="104" height="32" rx="8" fill="#1A1C24"/>
+    <text x="80" y="207" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Get started</text>
+    <path d="M118 200 L118 230 L125 223 L130.5 234 L136.5 231 L131 220 L141 220 Z" fill="#FFFFFF" stroke="#1A1C24" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Chat bubble -->
+  <g transform="translate(1010 222)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <rect width="236" height="62" rx="16" fill="#8A3FFC"/>
+    <path d="M24 62 L18 76 L40 62 Z" fill="#8A3FFC"/>
+    <text x="18" y="27" font-size="14" font-weight="600" fill="#FFFFFF">Make <tspan fill="#FFE08A">[1]</tspan> bolder and</text>
+    <text x="18" y="46" font-size="14" font-weight="600" fill="#FFFFFF">center it on mobile</text>
+  </g>
+</svg>

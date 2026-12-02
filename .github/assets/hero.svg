@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-label="DOMit in use: two elements picked on a localhost page, and the side panel showing the request, Claude's reply and the diff">
+  <defs>
+    <linearGradient id="backdrop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8A3FFC"/>
+      <stop offset="1" stop-color="#2E6BFF"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#120A33" flood-opacity=".35"/>
+    </filter>
+    <clipPath id="win"><rect x="40" y="40" width="1120" height="640" rx="16"/></clipPath>
+  </defs>
+  <rect width="1200" height="720" rx="28" fill="url(#backdrop)"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <g filter="url(#shadow)">
+    <rect x="40" y="40" width="1120" height="640" rx="16" fill="#FFFFFF"/>
+  </g>
+  <g clip-path="url(#win)">
+    <!-- Browser chrome -->
+    <rect x="40" y="40" width="1120" height="76" fill="#F3F4F8"/>
+    <circle cx="66" cy="62" r="6" fill="#FF6B5E"/><circle cx="86" cy="62" r="6" fill="#E0A33A"/><circle cx="106" cy="62" r="6" fill="#4CC38A"/>
+    <path d="M132 76 v-14 a8 8 0 0 1 8 -8 h184 a8 8 0 0 1 8 8 v14 z" fill="#FFFFFF"/>
+    <text x="146" y="70" font-size="12" font-weight="500" fill="#1A1C24">Wayfare — Plan a trip</text>
+    <rect x="40" y="76" width="1120" height="40" fill="#FFFFFF"/>
+    <rect x="96" y="84" width="560" height="24" rx="12" fill="#F3F4F8"/>
+    <text x="114" y="100" font-size="12" fill="#5B6072">localhost:5173/trips</text>
+    <rect x="1114" y="84" width="28" height="24" rx="6" fill="#F1E9FF"/>
+    <g transform="translate(1119 87) scale(.14)">
+      <rect width="128" height="128" rx="30" fill="#8A3FFC"/>
+      <path d="M64 56 L64 104 L75.5 93 L84 110 L93.5 105.5 L85 89 L101 89 Z" fill="#FFFFFF"/>
+    </g>
+    <line x1="40" y1="116" x2="1160" y2="116" stroke="#E3E5EC"/>
+
+    <!-- Page -->
+    <rect x="40" y="117" width="720" height="563" fill="#FBFBFD"/>
+    <circle cx="84" cy="152" r="12" fill="#1A1C24"/>
+    <text x="104" y="157" font-size="15" font-weight="700" fill="#1A1C24">Wayfare</text>
+    <text x="520" y="157" font-size="13" fill="#5B6072">Trips</text>
+    <text x="570" y="157" font-size="13" fill="#5B6072">Guides</text>
+    <text x="630" y="157" font-size="13" fill="#5B6072">Sign in</text>
+
+    <!-- [1] heading selected -->
+    <rect x="68" y="196" width="470" height="100" rx="8" fill="#F1E9FF" fill-opacity=".55" stroke="#8A3FFC" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="82" y="240" font-size="36" font-weight="800" fill="#1A1C24" letter-spacing="-1">Plan your next trip</text>
+    <text x="82" y="280" font-size="36" font-weight="800" fill="#1A1C24" letter-spacing="-1">in minutes.</text>
+    <circle cx="538" cy="196" r="13" fill="#8A3FFC"/>
+    <text x="538" y="201" text-anchor="middle" font-size="14" font-weight="800" fill="#FFFFFF">1</text>
+
+    <text x="82" y="330" font-size="15" fill="#5B6072">Flights, stays and day plans in one place. Share with</text>
+    <text x="82" y="352" font-size="15" fill="#5B6072">friends and keep everyone on the same page.</text>
+
+    <!-- [2] button selected + hover padding/margin -->
+    <rect x="72" y="380" width="160" height="62" rx="10" fill="#FFF4E0" opacity=".9"/>
+    <rect x="80" y="388" width="144" height="46" rx="10" fill="#E8EFFF"/>
+    <rect x="80" y="388" width="144" height="46" rx="10" fill="none" stroke="#2E6BFF" stroke-width="2"/>
+    <rect x="90" y="396" width="124" height="30" rx="8" fill="#1F8A5B"/>
+    <text x="152" y="416" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Start planning</text>
+    <circle cx="224" cy="388" r="13" fill="#8A3FFC"/>
+    <text x="224" y="393" text-anchor="middle" font-size="14" font-weight="800" fill="#FFFFFF">2</text>
+    <rect x="250" y="396" width="124" height="30" rx="8" fill="#FFFFFF" stroke="#E3E5EC"/>
+    <text x="312" y="416" text-anchor="middle" font-size="14" font-weight="600" fill="#1A1C24">See examples</text>
+    <path d="M196 418 L196 452 L204 444.5 L210 457 L217 454 L211 441.5 L222 441.5 Z" fill="#FFFFFF" stroke="#1A1C24" stroke-width="2" stroke-linejoin="round"/>
+
+    <!-- hover label -->
+    <rect x="80" y="452" width="128" height="22" rx="5" fill="#2E6BFF"/>
+    <text x="88" y="467" font-size="11" font-weight="600" fill="#FFFFFF">button.cta · 144×46</text>
+
+    <!-- cards -->
+    <g>
+      <rect x="68" y="500" width="208" height="150" rx="12" fill="#FFFFFF" stroke="#E3E5EC"/>
+      <rect x="80" y="512" width="184" height="80" rx="8" fill="#E8EFFF"/>
+      <rect x="80" y="606" width="120" height="10" rx="5" fill="#1A1C24" fill-opacity=".8"/>
+      <rect x="80" y="624" width="160" height="8" rx="4" fill="#E3E5EC"/>
+      <rect x="292" y="500" width="208" height="150" rx="12" fill="#FFFFFF" stroke="#E3E5EC"/>
+      <rect x="304" y="512" width="184" height="80" rx="8" fill="#F1E9FF"/>
+      <rect x="304" y="606" width="100" height="10" rx="5" fill="#1A1C24" fill-opacity=".8"/>
+      <rect x="304" y="624" width="150" height="8" rx="4" fill="#E3E5EC"/>
+      <rect x="516" y="500" width="208" height="150" rx="12" fill="#FFFFFF" stroke="#E3E5EC"/>
+      <rect x="528" y="512" width="184" height="80" rx="8" fill="#E6F5EE"/>
+      <rect x="528" y="606" width="130" height="10" rx="5" fill="#1A1C24" fill-opacity=".8"/>
+      <rect x="528" y="624" width="140" height="8" rx="4" fill="#E3E5EC"/>
+    </g>
+
+    <!-- Side panel -->
+    <rect x="760" y="117" width="400" height="563" fill="#FFFFFF"/>
+    <line x1="760" y1="117" x2="760" y2="680" stroke="#E3E5EC"/>
+    <!-- tabs -->
+    <text x="782" y="148" font-size="13" font-weight="700" fill="#1A1C24">Chat</text>
+    <rect x="782" y="156" width="32" height="2.5" rx="1.25" fill="#8A3FFC"/>
+    <text x="834" y="148" font-size="13" fill="#8A8FA3">History</text>
+    <text x="898" y="148" font-size="13" fill="#8A8FA3">Usage</text>
+    <!-- brand -->
+    <g transform="translate(1066 132) scale(.164)">
+      <rect width="128" height="128" rx="30" fill="#8A3FFC"/>
+      <rect x="22" y="28" width="62" height="46" rx="9" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-dasharray="12 8"/>
+      <path d="M64 56 L64 104 L75.5 93 L84 110 L93.5 105.5 L85 89 L101 89 Z" fill="#FFFFFF"/>
+    </g>
+    <text x="1094" y="148" font-size="14" font-weight="800" fill="#1A1C24" letter-spacing="-.3">DOM<tspan fill="#8A3FFC">it</tspan></text>
+    <line x1="760" y1="166" x2="1160" y2="166" stroke="#E3E5EC"/>
+    <!-- project chip -->
+    <rect x="776" y="178" width="368" height="40" rx="10" fill="#F3F4F8"/>
+    <circle cx="794" cy="198" r="5" fill="#1F8A5B"/>
+    <text x="808" y="194" font-size="12" font-weight="600" fill="#1A1C24">~/code/wayfare</text>
+    <text x="808" y="210" font-size="11" fill="#5B6072">Found from Vite on :5173 · git</text>
+
+    <!-- selection chips -->
+    <rect x="776" y="230" width="134" height="26" rx="13" fill="#F1E9FF"/>
+    <text x="788" y="247" font-size="11.5" font-weight="600" fill="#8A3FFC">[1] h1 · Hero.tsx:14</text>
+    <rect x="918" y="230" width="180" height="26" rx="13" fill="#F1E9FF"/>
+    <text x="930" y="247" font-size="11.5" font-weight="600" fill="#8A3FFC">[2] button.cta · Hero.tsx:22</text>
+
+    <!-- user message -->
+    <rect x="876" y="270" width="268" height="58" rx="14" fill="#EFEAFB"/>
+    <text x="892" y="294" font-size="13" fill="#1A1C24">Make [1] use the brand violet and</text>
+    <text x="892" y="314" font-size="13" fill="#1A1C24">give [2] the same color.</text>
+
+    <!-- assistant reply -->
+    <text x="776" y="354" font-size="13" fill="#1A1C24">Updated the heading and the primary button to</text>
+    <text x="776" y="373" font-size="13" fill="#1A1C24">use <tspan font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#8A3FFC">--brand-600</tspan> from your theme tokens.</text>
+    <rect x="776" y="386" width="208" height="24" rx="6" fill="#F3F4F8"/>
+    <text x="788" y="402" font-size="11.5" fill="#5B6072">▸ Read 2 files · Edited 1 file</text>
+
+    <!-- diff card -->
+    <rect x="776" y="420" width="368" height="134" rx="10" fill="#FFFFFF" stroke="#E3E5EC"/>
+    <text x="790" y="442" font-size="12" font-weight="600" fill="#1A1C24">src/components/Hero.tsx</text>
+    <text x="1040" y="442" font-size="12" font-weight="600" fill="#1F8A5B">+2</text>
+    <text x="1062" y="442" font-size="12" font-weight="600" fill="#C9372C">−2</text>
+    <text x="1096" y="442" font-size="12" fill="#5B6072">Revert</text>
+    <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11">
+      <rect x="777" y="452" width="366" height="24" fill="#FDECEA"/>
+      <text x="790" y="468" fill="#C9372C">−  &lt;h1 className="text-slate-900"&gt;</text>
+      <rect x="777" y="476" width="366" height="24" fill="#E6F5EE"/>
+      <text x="790" y="492" fill="#1F8A5B">+  &lt;h1 className="text-brand-600"&gt;</text>
+      <rect x="777" y="500" width="366" height="24" fill="#FDECEA"/>
+      <text x="790" y="516" fill="#C9372C">−  &lt;Button tone="green"&gt;</text>
+      <rect x="777" y="524" width="366" height="24" fill="#E6F5EE"/>
+      <text x="790" y="540" fill="#1F8A5B">+  &lt;Button tone="brand"&gt;</text>
+    </g>
+
+    <!-- actions -->
+    <rect x="776" y="566" width="140" height="28" rx="8" fill="#FFFFFF" stroke="#E3E5EC"/>
+    <text x="846" y="584" text-anchor="middle" font-size="12" font-weight="600" fill="#1A1C24">Open in VS Code</text>
+    <rect x="924" y="566" width="60" height="28" rx="8" fill="#FFFFFF" stroke="#E3E5EC"/>
+    <text x="954" y="584" text-anchor="middle" font-size="12" font-weight="600" fill="#1A1C24">Undo</text>
+
+    <!-- composer -->
+    <rect x="776" y="608" width="368" height="58" rx="12" fill="#FFFFFF" stroke="#C9A8FF" stroke-width="1.5"/>
+    <text x="792" y="632" font-size="13" fill="#8A8FA3">Ask a follow-up, / for commands, @ for files</text>
+    <text x="792" y="654" font-size="11" fill="#8A8FA3">Opus 5.5 · Plan off · 18k context · $0.04</text>
+    <circle cx="1124" cy="646" r="12" fill="#8A3FFC"/>
+    <path d="M1124 652 v-11 m-5 5 l5 -5 l5 5" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </g>
+</svg>

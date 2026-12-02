@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="DOMit — point at it, just DOM it">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16171D"/>
+      <stop offset="1" stop-color="#1E1838"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8A3FFC"/>
+      <stop offset="1" stop-color="#2E6BFF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.82" cy="0.3" r="0.6">
+      <stop offset="0" stop-color="#8A3FFC" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#8A3FFC" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#FFFFFF" fill-opacity=".06"/>
+    </pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#000000" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <!-- Mark -->
+    <g transform="translate(80 120) scale(.8125)">
+      <rect width="128" height="128" rx="30" fill="url(#mark)"/>
+      <rect x="22" y="28" width="62" height="46" rx="9" fill="#FFFFFF" fill-opacity=".14" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="9 6" stroke-linecap="round"/>
+      <circle cx="84" cy="28" r="14" fill="#FFFFFF"/>
+      <text x="84" y="34" text-anchor="middle" font-size="17" font-weight="800" fill="#8A3FFC">1</text>
+      <path d="M64 56 L64 104 L75.5 93 L84 110 L93.5 105.5 L85 89 L101 89 Z" fill="#FFFFFF" stroke="#2A1B6E" stroke-width="3.5" stroke-linejoin="round"/>
+    </g>
+
+    <text x="76" y="330" font-size="120" font-weight="800" fill="#FFFFFF" letter-spacing="-4">DOM<tspan fill="#C9A8FF">it</tspan></text>
+    <text x="80" y="392" font-size="36" font-weight="700" fill="#E7E9F0">Point at it. Just DOM it.</text>
+    <text x="80" y="440" font-size="22" fill="#9BA0B3">Pick anything in your running app, tell Claude</text>
+    <text x="80" y="472" font-size="22" fill="#9BA0B3">what to change, and it edits the source.</text>
+
+    <g font-size="17" font-weight="600">
+      <rect x="80" y="516" width="170" height="38" rx="19" fill="#2A2140"/>
+      <text x="165" y="541" text-anchor="middle" fill="#C9A8FF">Chrome extension</text>
+      <rect x="262" y="516" width="134" height="38" rx="19" fill="#18264A"/>
+      <text x="329" y="541" text-anchor="middle" fill="#8DB0FF">Local bridge</text>
+      <rect x="408" y="516" width="140" height="38" rx="19" fill="#252733"/>
+      <text x="478" y="541" text-anchor="middle" fill="#E7E9F0">Claude Code</text>
+    </g>
+
+    <!-- Page mock -->
+    <g transform="translate(700 110)" filter="url(#shadow)">
+      <rect width="500" height="330" rx="16" fill="#FFFFFF"/>
+      <path d="M0 16 a16 16 0 0 1 16 -16 h468 a16 16 0 0 1 16 16 v24 h-500 z" fill="#F3F4F8"/>
+      <circle cx="22" cy="20" r="6" fill="#FF6B5E"/><circle cx="42" cy="20" r="6" fill="#E0A33A"/><circle cx="62" cy="20" r="6" fill="#4CC38A"/>
+      <rect x="88" y="10" width="240" height="20" rx="10" fill="#FFFFFF"/>
+      <text x="102" y="25" font-size="12" fill="#8A8FA3">localhost:5173</text>
+
+      <rect x="32" y="68" width="140" height="12" rx="6" fill="#E3E5EC"/>
+      <rect x="24" y="96" width="320" height="62" rx="8" fill="#F1E9FF" fill-opacity=".6" stroke="#8A3FFC" stroke-width="2.5" stroke-dasharray="8 5"/>
+      <text x="40" y="138" font-size="30" font-weight="800" fill="#1A1C24" letter-spacing="-.5">Plan your next trip</text>
+      <circle cx="344" cy="96" r="14" fill="#8A3FFC"/>
+      <text x="344" y="102" text-anchor="middle" font-size="16" font-weight="800" fill="#FFFFFF">1</text>
+      <rect x="32" y="178" width="380" height="11" rx="5.5" fill="#E3E5EC"/>
+      <rect x="32" y="198" width="300" height="11" rx="5.5" fill="#E3E5EC"/>
+      <rect x="26" y="236" width="140" height="52" rx="12" fill="none" stroke="#2E6BFF" stroke-width="2.5"/>
+      <rect x="32" y="242" width="128" height="40" rx="9" fill="#1A1C24"/>
+      <text x="96" y="267" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">Get started</text>
+      <path d="M146 258 L146 296 L155 287.5 L162 301 L170 297.5 L163 284 L175.5 284 Z" fill="#FFFFFF" stroke="#1A1C24" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Chat bubble -->
+    <g transform="translate(930 400)" filter="url(#shadow)">
+      <rect width="300" height="78" rx="18" fill="#8A3FFC"/>
+      <path d="M30 78 L22 96 L50 78 Z" fill="#8A3FFC"/>
+      <text x="22" y="33" font-size="18" font-weight="600" fill="#FFFFFF">Make <tspan fill="#FFE08A">[1]</tspan> bolder and</text>
+      <text x="22" y="58" font-size="18" font-weight="600" fill="#FFFFFF">center it on mobile</text>
+    </g>
+  </g>
+</svg>
