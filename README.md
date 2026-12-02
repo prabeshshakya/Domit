@@ -39,7 +39,7 @@
 
 <br>
 
-**DOMit** (say it like “DOM it”) is a Chrome side panel plus a tiny local bridge. Click an element, a word or a text range in your dev app (or a humble `.html` file opened from disk), say what you want, and Claude Code goes and finds the source and edits it, right in your repo, with your own sign-in. You get streaming replies, per-file diffs with **Revert**, one-click **Undo** for when you change your mind (you will), and a cost dashboard so “just one more tweak” doesn't turn into a surprise.
+**DOMit** (say it like “DOM it”) is a Chromium browser extentsion plus a tiny local bridge. Click an element, a word or a text range in your dev app (or a humble `.html` file opened from disk), say what you want, and Claude Code goes and finds the source and edits it, right in your repo, with your own sign-in. You get streaming replies, per-file diffs with **Revert**, one-click **Undo** for when you change your mind (you will), and a cost dashboard so “just one more tweak” doesn't turn into a surprise.
 
 It doesn't care what you built your app with. React, Vue, Svelte, Angular, Astro, Rails, Phoenix and Lightning Web Components hand it exact `file:line` hints. Everything else still gets the text, classes, selector, matching CSS rules and markup, which is plenty for Claude to go detective on your codebase.
 
