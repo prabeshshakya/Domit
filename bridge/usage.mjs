@@ -34,8 +34,8 @@ export function createUsageLog(stateDir) {
       files: num(r.files),
     };
     try {
-      fs.mkdirSync(stateDir, { recursive: true });
-      fs.appendFileSync(file, JSON.stringify(row) + "\n");
+      fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+      fs.appendFileSync(file, JSON.stringify(row) + "\n", { mode: 0o600 });
     } catch {}
     return row;
   }

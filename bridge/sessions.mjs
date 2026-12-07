@@ -29,8 +29,9 @@ export function sessionDirs(workspace) {
 
 export function createSessionStore(stateDir) {
   const titlesFile = path.join(stateDir, "titles.json");
-  const readTitles = () => { try { return JSON.parse(fs.readFileSync(titlesFile, "utf8")) || {}; } catch { return {}; } };
-  const writeTitles = (t) => { fs.mkdirSync(stateDir, { recursive: true }); fs.writeFileSync(titlesFile, JSON.stringify(t, null, 2) + "\n"); };
+  // No prototype, so an id like "constructor" is just a missing key.
+  const readTitles = () => { try { return Object.assign(Object.create(null), JSON.parse(fs.readFileSync(titlesFile, "utf8"))); } catch { return Object.create(null); } };
+  const writeTitles = (t) => { fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 }); fs.writeFileSync(titlesFile, JSON.stringify(t, null, 2) + "\n", { mode: 0o600 }); };
 
   function list(workspace, { limit = 200 } = {}) {
     const titles = readTitles();

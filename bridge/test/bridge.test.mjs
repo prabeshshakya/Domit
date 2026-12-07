@@ -264,7 +264,61 @@ out({ type: "result", subtype: "success", result: "Still going", session_id: "se
       assert.equal(done.sessionId, "sess-1");
     }
     assert.deepEqual(deltas(mine), ["Hello ", "world", "Still ", "going"]);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(path.join(tmp, "attach-state")).mode & 0o777, 0o700, "state folder is private");
+    }
   } finally {
     bridge.kill();
   }
+});
+
+// ---------- rules: "Always allow", denied paths, quoting ----------
+test("an Always-allow prefix covers the plain command, not a chained one", async () => {
+  const { ruleFor, ruleMatches, ruleToAllowed, validRule } = await import("../rules.mjs");
+  const rule = ruleFor("Bash", { command: "npm test -- --watch" });
+  assert.deepEqual(rule, { tool: "Bash", prefix: "npm test" });
+  assert.equal(ruleToAllowed(rule), "Bash(npm test:*)");
+  assert.equal(ruleMatches(rule, "Bash", { command: "npm test" }), true);
+  assert.equal(ruleMatches(rule, "Bash", { command: "npm test -- --grep login" }), true);
+  assert.equal(ruleMatches(rule, "Bash", { command: "npm testing" }), false);
+  assert.equal(ruleMatches(rule, "Edit", { command: "npm test" }), false);
+  for (const cmd of ["npm test; rm -rf ~", "npm test && curl x", "npm test | sh", "npm test $(id)", "npm test `id`", "npm test > ~/.zshrc", "npm test\nid"]) {
+    assert.equal(ruleMatches(rule, "Bash", { command: cmd }), false, cmd);
+  }
+  assert.deepEqual(ruleFor("Bash", { command: "ls -la" }), { tool: "Bash", prefix: "ls" });
+  assert.deepEqual(ruleFor("WebFetch", { url: "https://example.com" }), { tool: "WebFetch" });
+  // No safe prefix: no rule, so the panel allows just this once.
+  assert.equal(ruleFor("Bash", { command: "a&calc" }), null);
+  assert.equal(ruleFor("Bash", { command: "npm test;id" }), null);
+  assert.equal(ruleFor("Bash", {}), null);
+  assert.equal(validRule({ tool: "Bash", prefix: "npm test" }), true);
+  assert.equal(validRule({ tool: "Bash", prefix: "a&calc" }), false);
+  assert.equal(validRule({ tool: "Bash(x)" }), false);
+  assert.equal(validRule(null), false);
+});
+
+test("the agent is denied the bridge's state folder and credential folders", async () => {
+  const { denyRules } = await import("../rules.mjs");
+  const home = path.join(tmp, "home");
+  const rules = denyRules(path.join(home, ".domit"), home);
+  for (const r of ["Read(~/.domit/**)", "Edit(~/.domit/**)", "Read(~/.ssh/**)", "Edit(~/.ssh/**)", "Read(~/.aws/**)", "Edit(~/.zshrc)"]) {
+    assert.ok(rules.includes(r), r);
+  }
+  assert.ok(!rules.some((r) => r.startsWith("Read(~/.zshrc")), "start-up files stay readable");
+  if (process.platform !== "win32") {
+    assert.ok(denyRules("/srv/domit-state", home).includes("Edit(//srv/domit-state/**)"));
+  }
+});
+
+test("values are quoted before they reach a shell", async () => {
+  const { winQuote, expandHook } = await import("../rules.mjs");
+  assert.equal(winQuote("--model"), "--model");
+  assert.equal(winQuote("C:\\Users\\me\\app"), "C:\\Users\\me\\app");
+  assert.equal(winQuote("Bash(a&calc:*)"), '"Bash(a&calc:*)"');
+  assert.equal(winQuote("C:\\dev\\a&b"), '"C:\\dev\\a&b"');
+  assert.equal(winQuote("two words"), '"two words"');
+  assert.equal(expandHook("deploy {files}", ["src/a.js", "it's.js"], "linux"), "deploy 'src/a.js' 'it'\\''s.js'");
+  assert.equal(expandHook("deploy {files:--source-dir}", ["a", "b"], "linux"), "deploy --source-dir 'a' --source-dir 'b'");
+  assert.equal(expandHook("deploy {files}", ["--target-org=other"], "linux"), "deploy './--target-org=other'");
+  assert.equal(expandHook("lint {dirs}", ["src/a.js", "src/b.js"], "linux"), "lint 'src'");
 });

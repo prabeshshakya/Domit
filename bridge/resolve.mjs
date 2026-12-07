@@ -43,7 +43,7 @@ export function createResolver({ mapFile, defaultProject, roots }) {
 
     // 1. Explicit mapping. Read on every call so edits apply without a restart.
     const map = readMap(mapFile);
-    const hitKey = keys.find((k) => map[k]) ?? Object.keys(map).find((k) => k.includes("*") && keys.some((x) => wildcard(k).test(x)));
+    const hitKey = keys.find((k) => Object.hasOwn(map, k) && map[k]) ?? Object.keys(map).find((k) => k.includes("*") && keys.some((x) => wildcard(k).test(x)));
     if (hitKey) {
       const entry = typeof map[hitKey] === "string" ? { folder: map[hitKey] } : map[hitKey] || {};
       const raw = entry.folder ?? entry.project ?? entry.path;
@@ -146,8 +146,9 @@ export function createResolver({ mapFile, defaultProject, roots }) {
   function setMapping(origin, dir) {
     const url = new URL(origin);
     const key = url.protocol === "file:" ? "file:" + path.dirname(fileURLToPath(url)) : url.host;
+    if (key === "__proto__") throw new Error(`Not a page address: ${origin}`);
     const map = readMap(mapFile);
-    const existing = map[key];
+    const existing = Object.hasOwn(map, key) ? map[key] : undefined;
     if (dir) {
       const abs = expand(dir);
       if (!isDir(abs)) throw new Error(`${abs} isn't a folder.`);
@@ -160,8 +161,8 @@ export function createResolver({ mapFile, defaultProject, roots }) {
     } else {
       delete map[key];
     }
-    fs.mkdirSync(path.dirname(mapFile), { recursive: true });
-    fs.writeFileSync(mapFile, JSON.stringify(map, null, 2) + "\n");
+    fs.mkdirSync(path.dirname(mapFile), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(mapFile, JSON.stringify(map, null, 2) + "\n", { mode: 0o600 });
     cache.clear();
   }
 

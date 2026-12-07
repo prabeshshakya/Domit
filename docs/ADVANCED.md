@@ -255,12 +255,17 @@ For the most precise results with no framework support, add any dev-only step th
 An AI that edits your code should have good manners. Here's how this one stays on its best behaviour:
 
 - The bridge listens on `127.0.0.1` only, rejects requests from web pages (only extension origins are accepted), checks the Host header, and requires the token.
+- Any browser extension that has the token is accepted. Start the bridge with `--extension-id <id>` (the ID shown on `chrome://extensions`) to accept only yours. Prefer the saved token or `DOMIT_TOKEN` over `--token`: other users on the machine can see command-line arguments.
+- `~/.domit` is private to your user (mode 0700), and each bridge start uses its own private temp folder for attachments and config.
+- The agent is denied `~/.domit`, credential folders (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`, `~/.config/gh`, `~/.config/gcloud`, `~/.azure`), files such as `~/.netrc` and `~/.npmrc`, and edits to shell start-up files and `~/.gitconfig`, even if a page or file asks for them. Other files outside the project are not blocked: the agent works from what the page and your files say, so use DOMit on pages and folders you trust.
+- Replies are sanitized before they are shown, and remote images in a reply are shown as links, so a reply can't make the panel contact another server on its own.
+- The bridge runs `git` in the project folder. Like any git tool, that trusts the folder's `.git/config`, so don't point DOMit at an unpacked archive from someone you don't trust that brings its own `.git` folder.
 - Automatic detection only picks folders under `--roots` (your home folder by default) and never your home folder itself or `/`. Folders you set explicitly in `projects.json` or with `--project` aren't limited by roots.
 - After-edit commands (such as deploys) only come from your own `~/.domit/projects.json`. A cloned repo can't make the bridge run anything.
 - Runs, undo history and conversation history are kept per project, so two projects can be edited at the same time without mixing up.
 - Before each edit the bridge writes a git tree snapshot using a temporary index. Your staged changes, stash and commits are untouched.
 - **Undo** restores only the files the last edit changed and deletes files it created. If you edited one of those files by hand afterwards, it asks before overwriting.
-- The agent's default tools can read, search and edit files. Anything else needs your **Allow** in the panel each time, or a tool you add with `--tools`. "Always allow" choices are remembered per conversation in `~/.domit/allow.json`.
+- The agent's default tools can read, search and edit files. Anything else needs your **Allow** in the panel each time, or a tool you add with `--tools`. "Always allow" choices are remembered per conversation in `~/.domit/allow.json`. For shell commands the choice covers a plain command prefix (`npm test`); a command that chains, pipes or redirects (`npm test; …`) always asks again.
 - Permission requests reach the bridge through a small MCP server it starts for each request (`permission-mcp.mjs`). It talks to `/internal/permission` on 127.0.0.1 with a random per-request secret; web pages can't call it, and the panel answers through the normal token-protected `/permission` route.
 - The **Choose folder…** dialog runs on your machine only when the panel asks for it, and only the path you pick is returned.
 - Undo needs git. Without git, edits still work, the panel lists the files Claude edited, and it says Undo is off.
@@ -288,6 +293,7 @@ bridge/resolve.mjs         page address (http or file://) → project folder
 bridge/folder-picker.mjs   native folder dialog (macOS, Linux, Windows)
 bridge/sessions.mjs        reads Claude Code's conversation files for History
 bridge/permission-mcp.mjs  stdio MCP server Claude Code asks for permission prompts
+bridge/rules.mjs           "Always allow" rules, paths the agent is denied, command-line quoting
 bridge/files.mjs           project file list and fuzzy search for @ mentions
 bridge/usage.mjs           token and cost log for the Usage tab
 bridge/test/               node --test suite (cd bridge && npm test)
@@ -297,7 +303,7 @@ extension/content/picker.js
 extension/content/probe.js
 extension/panel/           side panel: panel.js (boot), project.js, page.js, composer.js,
                            run.js, chat.js, diff.js, history.js, usage.js, models.js, prompt.js
-extension/vendor/          marked 12.0.2 and DOMPurify 3.1.6 (MV3 can't load remote code)
+extension/vendor/          marked 12.0.2 and DOMPurify 3.5.1 (MV3 can't load remote code)
 ```
 
 ### Bridge routes

@@ -29,6 +29,9 @@
   "optional_host_permissions": [
     "<all_urls>"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; img-src 'self' data: blob:; media-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+  },
   "background": {
     "service_worker": "background.js"
   },
