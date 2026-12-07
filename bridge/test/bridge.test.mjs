@@ -196,3 +196,75 @@ test("permission MCP server asks the bridge and answers Claude Code", async () =
     server.close();
   }
 });
+
+// ---------- following a run: /attach ----------
+test("a second panel can attach to a running request and sees it replayed", async () => {
+  const project = path.dirname(write("attach-proj/package.json", "{}"));
+  const marker = path.join(tmp, "attach-first-message-done");
+  const agent = write("attach-agent.mjs", `#!/usr/bin/env node
+import fs from "node:fs";
+const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+process.stdin.resume();
+out({ type: "system", subtype: "init", session_id: "sess-1" });
+out({ type: "stream_event", event: { type: "message_start" } });
+out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Hello " } } });
+out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "world" } } });
+out({ type: "assistant", message: { content: [{ type: "text", text: "Hello world" }] } });
+out({ type: "stream_event", event: { type: "message_start" } });
+out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Still " } } });
+fs.writeFileSync(${JSON.stringify(marker)}, "");
+await wait(700);
+out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "going" } } });
+out({ type: "assistant", message: { content: [{ type: "text", text: "Still going" }] } });
+out({ type: "result", subtype: "success", result: "Still going", session_id: "sess-1" });
+`);
+  fs.chmodSync(agent, 0o755);
+
+  const port = await new Promise((r) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const bridge = spawn(process.execPath, [fileURLToPath(new URL("../server.mjs", import.meta.url)),
+    "--port", String(port), "--agent", agent, "--project", project, "--token", "t0k"], {
+    env: { ...process.env, DOMIT_STATE_DIR: path.join(tmp, "attach-state") }, stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise((r) => bridge.stdout.on("data", (d) => { if (String(d).includes("Token")) r(); }));
+  const base = `http://127.0.0.1:${port}`;
+  const headers = { "content-type": "application/json", "x-domit-token": "t0k" };
+  const origin = "http://example.com";
+  const readAll = async (res) => (await res.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+
+  try {
+    const idle = await (await fetch(`${base}/attach?origin=${encodeURIComponent(origin)}`, { headers })).json();
+    assert.equal(idle.running, false);
+
+    const first = fetch(`${base}/edit`, { method: "POST", headers, body: JSON.stringify({ prompt: "hi", origin, askPermissions: false }) });
+    const firstRes = await first;
+    // A second panel shows up once the first message is done and the second is mid-stream.
+    while (!fs.existsSync(marker)) await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 100));
+
+    const busy = await fetch(`${base}/edit`, { method: "POST", headers, body: JSON.stringify({ prompt: "again", origin }) });
+    assert.equal(busy.status, 409);
+    assert.equal((await busy.json()).running, true);
+
+    const [mine, theirs] = await Promise.all([
+      readAll(firstRes),
+      fetch(`${base}/attach?origin=${encodeURIComponent(origin)}`, { headers }).then(readAll),
+    ]);
+    const texts = (evs) => evs.filter((e) => e.type === "text").map((e) => e.text);
+    const deltas = (evs) => evs.filter((e) => e.type === "delta").map((e) => e.text);
+
+    assert.deepEqual(texts(theirs), ["Hello world", "Still going"]);
+    // The finished first message is replayed whole; only the one in progress keeps its deltas.
+    assert.deepEqual(deltas(theirs), ["Still ", "going"]);
+    assert.ok(theirs.some((e) => e.type === "session" && e.sessionId === "sess-1"));
+    for (const evs of [mine, theirs]) {
+      const done = evs.at(-1);
+      assert.equal(done.type, "done");
+      assert.equal(done.ok, true);
+      assert.equal(done.sessionId, "sess-1");
+    }
+    assert.deepEqual(deltas(mine), ["Hello ", "world", "Still ", "going"]);
+  } finally {
+    bridge.kill();
+  }
+});

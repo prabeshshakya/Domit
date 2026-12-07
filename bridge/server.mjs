@@ -163,6 +163,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/map") return mapRoute(req, res);
     if (req.method === "POST" && url.pathname === "/edit") return edit(req, res);
     if (req.method === "POST" && url.pathname === "/cancel") return cancel(req, res);
+    if (req.method === "GET" && url.pathname === "/attach") return attach(req, res, url.searchParams.get("origin"));
     if (req.method === "POST" && url.pathname === "/undo") return undo(req, res);
     if (req.method === "POST" && url.pathname === "/open-in-editor") return openInEditor(req, res);
     if (req.method === "POST" && url.pathname === "/pick-folder") return pickFolderRoute(req, res);
@@ -327,7 +328,7 @@ function health(req, res) {
     roots: ROOTS,
     mapFile: MAP_FILE,
     busy: runs.size > 0,
-    features: ["file", "pick-folder", "chat", "diff", "sessions", "attachments", "permissions", "plan", "files", "usage"],
+    features: ["file", "pick-folder", "chat", "diff", "sessions", "attachments", "permissions", "plan", "files", "usage", "attach"],
   });
 }
 
@@ -368,18 +369,22 @@ async function edit(req, res) {
     return json(req, res, 409, { error: `This page now resolves to ${target.project}, not ${body.expectProject}. Check the project and try again.`, project: target.project });
   }
   const project = target.project;
-  if (runs.has(project)) return json(req, res, 409, { error: `A request is already running in ${target.projectName}. Stop it or wait for it to finish.` });
+  if (runs.has(project)) return json(req, res, 409, { error: `A request is already running in ${target.projectName}. Stop it or wait for it to finish.`, running: true });
   const permissionMode = body.permissionMode || "default";
   if (!PERMISSION_MODES.includes(permissionMode)) return json(req, res, 400, { error: `Unknown permission mode: ${permissionMode}` });
 
-  const run = { permissionMode, child: null, cancelled: false, secret: crypto.randomBytes(18).toString("base64url"), pending: new Map(), allow: [], sessionId: null, send: null };
+  const run = {
+    permissionMode, child: null, cancelled: false, secret: crypto.randomBytes(18).toString("base64url"), pending: new Map(), allow: [], sessionId: null, send: null,
+    events: [], clients: new Set(), // everything sent so far, and every panel following along (see /attach)
+  };
   runs.set(project, run);
-  res.writeHead(200, {
-    "Content-Type": "application/x-ndjson; charset=utf-8",
-    "Cache-Control": "no-cache",
-    ...corsHeaders(req),
-  });
-  const send = (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + "\n"); };
+  openStream(req, res);
+  follow(run, res);
+  const send = (o) => {
+    if (o.type !== "done") remember(run.events, o);
+    const line = JSON.stringify(o) + "\n";
+    for (const c of run.clients) if (!c.writableEnded && !c.destroyed) c.write(line);
+  };
   run.send = send;
 
   const id = crypto.randomBytes(4).toString("hex");
@@ -538,8 +543,47 @@ async function edit(req, res) {
     for (const p of run.pending.values()) p.finish({ behavior: "deny", message: "The request ended." });
     runs.delete(project);
     fs.rmSync(runDir, { recursive: true, force: true });
-    res.end();
+    for (const c of run.clients) c.end();
+    run.clients.clear();
   }
+}
+
+// ---------- following a run from another panel (or after the panel reloaded) ----------
+const MAX_RUN_EVENTS = 5000;
+
+function openStream(req, res) {
+  res.writeHead(200, {
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    "Cache-Control": "no-cache",
+    ...corsHeaders(req),
+  });
+}
+
+function follow(run, res) {
+  run.clients.add(res);
+  res.on("close", () => run.clients.delete(res));
+}
+
+// The replay buffer. A finished message arrives again whole as "text", so its streamed
+// deltas are dropped then: only the message still being written keeps deltas.
+function remember(events, ev) {
+  if (ev.type === "text") {
+    let i = events.length;
+    while (i > 0 && events[i - 1].type !== "turn") i--;
+    for (let j = events.length - 1; j >= i; j--) if (events[j].type === "delta") events.splice(j, 1);
+  }
+  events.push(ev);
+  if (events.length > MAX_RUN_EVENTS) events.splice(0, events.length - MAX_RUN_EVENTS);
+}
+
+// Replays what the run in this page's project has sent so far, then streams the rest.
+async function attach(req, res, origin) {
+  const target = await projectFor(origin);
+  const run = target.ok ? runs.get(target.project) : null;
+  if (!run) return json(req, res, 200, { running: false });
+  openStream(req, res);
+  for (const ev of run.events) res.write(JSON.stringify(ev) + "\n");
+  follow(run, res);
 }
 
 // ---------- permission prompts (called by permission-mcp.mjs, answered by the panel) ----------

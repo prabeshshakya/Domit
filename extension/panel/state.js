@@ -37,14 +37,13 @@ export const state = {
   connected: false,   // content script reachable
   bridge: null,       // /health payload
   project: null,      // /resolve payload for the current tab's page
-  running: false,
-  runProject: null,
+  runs: new Map(),     // project path -> run context, for every request this panel is following
   view: "chat",
   plan: false,        // plan first
   attachments: [],    // { id, name, kind: "image"|"text", dataUrl?, text?, size }
   mentions: new Set(),
-  thread: { project: null, sessionId: null }, // what the chat view is showing
-  lastRun: null,      // { runId, files } of the latest edit in this thread
+  // thread ({ project, sessionId }) and lastRun ({ runId, el }) are defined by chat.js:
+  // they belong to the project pane on screen.
 };
 
 export async function loadSettings() {
@@ -61,3 +60,6 @@ export const on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
 export const EDITOR_NAMES = { vscode: "VS Code", insiders: "VS Code Insiders", cursor: "Cursor", windsurf: "Windsurf" };
 export const editorName = () => EDITOR_NAMES[state.project?.editor] ?? "VS Code";
 export const currentSession = () => (state.project?.ok ? state.settings.sessions?.[state.project.project] : undefined);
+
+// Is a request running in this project (by default the current page's)?
+export const isRunning = (project = state.project?.ok ? state.project.project : null) => !!project && state.runs.has(project);

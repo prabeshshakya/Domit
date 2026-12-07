@@ -135,6 +135,7 @@ h1, h2 { margin: 0; }
 
 /* ---------- Thread ---------- */
 .thread { flex: 1 1 auto; overflow-y: auto; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: auto; }
+.thread-pane { display: flex; flex-direction: column; gap: 12px; }
 .welcome { margin: auto 0; padding: 16px 4px; color: var(--ink-2); }
 .welcome h1 { font-size: 17px; color: var(--ink); margin-bottom: 4px; }
 .welcome p { margin: 0 0 10px; }

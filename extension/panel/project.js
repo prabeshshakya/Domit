@@ -1,11 +1,12 @@
 // Bridge connection and "which repo is this page?" — detection, or the user picks a folder.
 
-import { state, emit } from "./state.js";
+import { state, emit, isRunning } from "./state.js";
 import { bridgeFetch, bridgeJson, post, has } from "./bridge.js";
 import { $, h, escapeHtml } from "./util.js";
 import { loadCatalog } from "./models.js";
 import { pageKey, pageLabel, isFilePage } from "./page.js";
 import { notice } from "./chat.js";
+import { isLiveSite, liveHost, quip } from "./quips.js";
 
 const els = {};
 let formByUser = false; // the user opened "Wrong folder?" (vs. opened because nothing was found)
@@ -75,8 +76,10 @@ export function renderProject() {
   emit("buttons");
   if (!state.bridge) return;
   if (!key) { setConn("idle", "Bridge connected"); return; }
-  if (p?.ok) {
-    setConn(p.busy && !state.running ? "busy" : "ok", p.projectName);
+  const live = isLiveSite();
+  if (p?.ok && !live) {
+    if (isRunning(p.project)) setConn("busy", `${p.projectName}, working`);
+    else setConn(p.busy ? "busy" : "ok", p.projectName);
     els.conn.title = p.project;
     els.path.textContent = displayPath(p.project);
     els.path.title = p.project;
@@ -95,7 +98,10 @@ export function renderProject() {
   } else {
     setConn("bad", `No project for ${p?.host ?? pageLabel()}`);
     els.path.textContent = "";
-    els.detail.textContent = p?.reason ?? "The bridge couldn't work out which folder serves this page.";
+    const reason = p?.reason ?? "The bridge couldn't work out which folder serves this page.";
+    els.detail.textContent = live
+      ? `${quip(p?.host ?? liveHost())} If you do have its code locally, choose the folder below.`
+      : reason;
     els.detail.classList.add("caution");
     openProjectForm(true, false);
   }
@@ -108,7 +114,7 @@ export function openProjectForm(show, focus = true) {
   if (!show) return;
   els.host.textContent = isFilePage() ? pageLabel() : (state.project?.host ?? pageLabel());
   els.reset.hidden = state.project?.via !== "config";
-  els.cancel.hidden = !state.project?.ok;
+  els.cancel.hidden = !state.project?.ok || isLiveSite();
   els.choose.hidden = !has("pick-folder");
   loadRecent();
   if (focus) (has("pick-folder") ? els.choose : els.input).focus();

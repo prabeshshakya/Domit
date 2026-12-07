@@ -324,10 +324,6 @@ cd bridge && npm test     # node --test suite, no install needed
 
 No dependencies, no bundler, no build step. Yes, really. After changing extension code, click **Reload** on its card in `chrome://extensions`; after changing the bridge, restart it.
 
-## Upgrading from Visual Edit
-
-On first start the bridge moves `~/.visual-edit` to `~/.domit`, so your token, projects, undo history and usage come along. Old `VE_*` environment variables still work (`DOMIT_*` wins if both are set).
-
 <br>
 
 <div align="center">

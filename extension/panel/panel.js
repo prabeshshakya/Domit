@@ -47,7 +47,7 @@ async function init() {
 
   await checkBridge();
   await attachToActiveTab();
-  setInterval(() => { if (!state.running) checkBridge(); }, 15000);
+  setInterval(() => { if (!state.runs.size) checkBridge(); }, 15000);
 }
 
 function wire() {

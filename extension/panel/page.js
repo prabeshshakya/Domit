@@ -4,6 +4,7 @@ import { state, emit } from "./state.js";
 import { $, h, truncate, shortPath, blobToDataUrl } from "./util.js";
 import { resolveProject } from "./project.js";
 import { notice } from "./chat.js";
+import { quip } from "./quips.js";
 
 const els = {};
 export function initPage() {
@@ -84,7 +85,7 @@ export async function attachToActiveTab() {
       els.enableSite.hidden = false;
     } else {
       els.unavailableText.textContent = web
-        ? "DOMit runs on localhost, 127.0.0.1, *.localhost, *.test and HTML files automatically. Allow it here to pick on this site too."
+        ? `${quip(new URL(t.url).host)} ` + "DOMit runs on localhost, 127.0.0.1, *.localhost, *.test and HTML files automatically. Allow it here to pick on this site too."
         : "Open your app, or an HTML file, in this tab to start picking. You can still chat about the project.";
       els.enableSite.textContent = "Allow on this site";
       els.enableSite.hidden = !web;

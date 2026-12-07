@@ -2,17 +2,17 @@
 // then show changed files, stats and follow-up actions. Also undo/revert, slash
 // commands, conversations and editor hand-off.
 
-import { state, persist, emit, editorName, currentSession } from "./state.js";
+import { state, persist, emit, editorName, currentSession, isRunning } from "./state.js";
 import { bridgeFetch, bridgeJson, post, streamNdjson, has } from "./bridge.js";
 import { h, truncate, shellQuote, formatTokens, formatCost, formatDuration, prettyModel } from "./util.js";
 import { buildMessage, buildPrompt } from "./prompt.js";
-import { Turn, addUser, notice, clearThread, renderTranscript } from "./chat.js";
+import { Turn, addUser, notice, clearThread, renderTranscript, showThread, paneFor } from "./chat.js";
 import { renderChanges } from "./diff.js";
 import { modelChoice, familyOf, ranAsRequested, setModel, setPlanModel, setEffort, EFFORT_LABELS } from "./models.js";
 import { checkBridge, resolveProject, openProjectForm, setConn, renderProject } from "./project.js";
 import { pageKey, refreshSelection, captureSelections, afterFilesChanged, sendToPage } from "./page.js";
+import { isLiveSite, liveHost, quip } from "./quips.js";
 
-let afterRun = null; // something to send once the current run ends (plan approval)
 const shownWarnings = new Set(); // bridge warnings already shown in this conversation
 let threadLoad = 0;
 
@@ -23,22 +23,38 @@ export async function sendMessage(raw, opts = {}) {
     const handled = await runCommand(text);
     if (handled) { emit("sent"); return true; }
   }
-  if (state.running) {
-    notice("warn", "Claude is still working. Stop it or wait for it to finish.");
-    return false;
-  }
   if (!state.bridge && !(await checkBridge())) {
     notice("bad", "The bridge isn't connected. Start it with: node path/to/bridge/server.mjs");
     return false;
   }
   await resolveProject();
+  if (isLiveSite()) {
+    notice("warn", `${quip(state.project?.host ?? liveHost())} Choose its project folder first.`);
+    openProjectForm(true);
+    return false;
+  }
   if (!state.project?.ok) {
     notice("bad", "Choose the project folder for this page first.");
     openProjectForm(true);
     return false;
   }
   const target = state.project;
+  if (isRunning(target.project)) {
+    notice("warn", "Claude is still working here. Stop it or wait for it to finish.");
+    return false;
+  }
+  // Claim the project now: the awaits below would otherwise let a quick second Enter through.
+  const ctx = { target, project: target.project, turn: null, config: null, afterRun: null };
+  state.runs.set(target.project, ctx);
+  try {
+    return await sendClaimed(ctx, text, opts);
+  } finally {
+    if (state.runs.get(ctx.project) === ctx && !ctx.turn) { state.runs.delete(ctx.project); emit("buttons"); }
+  }
+}
 
+async function sendClaimed(ctx, text, opts) {
+  const { target } = ctx;
   let sessionId = currentSession();
   if (sessionId && state.settings.handedOff?.[sessionId]) {
     notice("warn", `This conversation is open in ${editorName()}, so a new one starts here. Using one conversation in two places at once can mix up its messages.`);
@@ -56,15 +72,11 @@ export async function sendMessage(raw, opts = {}) {
   if (!opts.hideUser) addUser({ text: opts.displayText ?? text, items, attachments, mentions, plan: permissionMode === "plan" });
   emit("sent");
 
-  state.running = true;
-  state.runProject = target.project;
-  emit("buttons");
-  setConn("busy", `${target.projectName}, working`);
   const turn = new Turn();
   turn.setStatus("Starting");
   // Plan runs use the "Plan with" model; approving the plan sends a normal run on the main model.
   const choice = modelChoice({ plan: permissionMode === "plan" });
-  const ctx = { turn, target, requestedModel: choice.model, config: null };
+  startRun(target, turn, { requestedModel: choice.model }, ctx);
 
   try {
     const images = state.settings.shot && items.length ? await captureSelections() : [];
@@ -79,21 +91,79 @@ export async function sendMessage(raw, opts = {}) {
     });
     if (!res.ok || !res.body) {
       const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || `Bridge answered ${res.status}`);
+      if (res.status === 409 && body.running && has("attach")) {
+        // This panel lost track of a request that is still running here: follow it instead.
+        turn.line("warn", "Claude was already working on this project, so this message wasn't sent. Here's that request; send yours again when it finishes.");
+        ctx.attachAfter = true;
+      } else {
+        throw new Error(body.error || `Bridge answered ${res.status}`);
+      }
+    } else {
+      await runStream(res, ctx);
     }
-    const done = await streamNdjson(res, (ev) => onEvent(ev, ctx));
-    if (!done) throw new Error("The bridge closed the connection before finishing.");
-    await finish(done, ctx);
   } catch (err) {
     turn.line("bad", String(err.message || err));
   } finally {
-    turn.finish();
-    state.running = false;
-    emit("buttons");
-    await checkBridge();
-    const next = afterRun;
-    afterRun = null;
-    if (next) next();
+    await endRun(ctx);
+  }
+  if (ctx.attachAfter) attachRun();
+  return true;
+}
+
+// A request this panel follows, in its project's pane, whichever tab is on screen.
+function startRun(target, turn, extra = {}, ctx = { target, project: target.project, config: null, afterRun: null }) {
+  Object.assign(ctx, { turn }, extra);
+  state.runs.set(target.project, ctx);
+  emit("buttons");
+  if (isOnScreen(ctx)) setConn("busy", `${target.projectName}, working`);
+  return ctx;
+}
+
+async function runStream(res, ctx) {
+  const done = await streamNdjson(res, (ev) => onEvent(ev, ctx));
+  if (!done) throw new Error("The bridge closed the connection before finishing.");
+  await finish(done, ctx);
+}
+
+async function endRun(ctx) {
+  ctx.turn.finish();
+  if (state.runs.get(ctx.project) === ctx) state.runs.delete(ctx.project);
+  emit("buttons");
+  await checkBridge();
+  const next = ctx.afterRun;
+  ctx.afterRun = null;
+  // A queued follow-up (plan approval) only goes out if its project is still on screen.
+  if (next && isOnScreen(ctx)) next();
+}
+
+const isOnScreen = (ctx) => state.project?.ok && state.project.project === ctx.project;
+
+// Follow a request already running in this page's project: one this panel lost track
+// of (it was reloaded or reopened), or one started from another window.
+let attaching = null;
+export async function attachRun() {
+  const target = state.project;
+  if (!target?.ok || !has("attach") || isRunning(target.project) || attaching === target.project) return false;
+  attaching = target.project;
+  let res = null;
+  try {
+    res = await bridgeFetch(`/attach?origin=${encodeURIComponent(pageKey())}`);
+  } catch {}
+  attaching = null;
+  if (!res?.ok || !/ndjson/.test(res.headers.get("content-type") || "") || isRunning(target.project)) {
+    res?.body?.cancel().catch(() => {});
+    return false;
+  }
+  const turn = new Turn({ pane: paneFor(target.project) });
+  turn.line("", "Picked up a request that was already running.");
+  turn.setStatus("Working");
+  const ctx = startRun(target, turn, { attached: true });
+  try {
+    await runStream(res, ctx);
+  } catch (err) {
+    turn.line("bad", String(err.message || err));
+  } finally {
+    await endRun(ctx);
   }
   return true;
 }
@@ -102,14 +172,14 @@ function onEvent(ev, ctx) {
   const { turn } = ctx;
   switch (ev.type) {
     case "config": ctx.config = ev; break;
-    case "project": state.runProject = ev.project; break;
+    case "project": break;
     case "status": turn.setStatus(ev.text); break;
     case "warn":
       if (shownWarnings.has(ev.text)) break;
       shownWarnings.add(ev.text);
       turn.line("warn", ev.text);
       break;
-    case "session": rememberSession(state.runProject, ev.sessionId); break;
+    case "session": rememberSession(ctx.project, ev.sessionId); break;
     case "turn": turn.breakBlock(); break;
     case "delta": turn.delta(ev.text); turn.setStatus("Writing"); break;
     case "text": turn.text(ev.text); break;
@@ -129,21 +199,23 @@ function onEvent(ev, ctx) {
     case "plan":
       ctx.planShown = true;
       turn.plan(ev.plan, {
-        approve: () => queue(() => sendMessage("The plan is approved. Implement it.", { permissionMode: "default", noCommands: true, displayText: "Approved the plan." })),
-        revise: (fb) => queue(() => sendMessage(fb, { permissionMode: "plan", noCommands: true })),
+        approve: () => queue(ctx, () => sendMessage("The plan is approved. Implement it.", { permissionMode: "default", noCommands: true, displayText: "Approved the plan." })),
+        revise: (fb) => queue(ctx, () => sendMessage(fb, { permissionMode: "plan", noCommands: true })),
       });
       break;
   }
 }
 
-function queue(fn) {
-  if (state.running) afterRun = fn; else fn();
+function queue(ctx, fn) {
+  if (state.runs.get(ctx.project) === ctx) ctx.afterRun = fn; else fn();
 }
 
 async function finish(done, ctx) {
   const { turn } = ctx;
-  rememberSession(done.project, done.sessionId);
-  if (done.project) state.thread = { project: done.project, sessionId: done.sessionId ?? currentSession() ?? null };
+  const project = done.project ?? ctx.project;
+  const own = paneFor(project); // the run's pane, even if another project is on screen
+  rememberSession(project, done.sessionId);
+  own.thread = { project, sessionId: done.sessionId ?? state.settings.sessions?.[project] ?? null };
 
   if (!done.ok) {
     turn.line(done.cancelled ? "warn" : "bad", done.cancelled ? "Stopped." : done.error || "Claude couldn't finish.");
@@ -162,7 +234,7 @@ async function finish(done, ctx) {
       },
     });
     turn.append(changes);
-    state.lastRun = { runId: done.runId, el: changes };
+    own.lastRun = { runId: done.runId, el: changes };
   }
 
   // Stats: model, tokens, time, cost.
@@ -185,7 +257,7 @@ async function finish(done, ctx) {
   if (done.files?.length && done.canUndo) {
     undoBtn = h("button", { type: "button", class: "link", text: "Undo", title: "Restore every file this edit changed", onclick: async () => {
       const r = await revert(done.runId, null);
-      if (r) { undoBtn.remove(); state.lastRun?.el?.querySelectorAll?.(".change-actions").forEach((a) => a.replaceChildren(h("span", { class: "muted", text: "Reverted" }))); }
+      if (r) { undoBtn.remove(); own.lastRun?.el?.querySelectorAll?.(".change-actions").forEach((a) => a.replaceChildren(h("span", { class: "muted", text: "Reverted" }))); }
     } });
     actions.append(undoBtn);
   }
@@ -209,7 +281,8 @@ async function finish(done, ctx) {
     persist();
   }
   emit("ctx");
-  if (done.files?.length) await afterFilesChanged(done.reload);
+  // Reload or refresh only if this project's page is still the one on screen.
+  if (done.files?.length && isOnScreen(ctx)) await afterFilesChanged(done.reload);
 }
 
 function rememberSession(projectPath, sessionId) {
@@ -251,7 +324,7 @@ export async function stop() {
 
 // ---------- conversations ----------
 export function newChat() {
-  if (state.running) { notice("warn", "Stop the current request first."); return; }
+  if (isRunning()) { notice("warn", "Stop the current request first."); return; }
   if (state.project?.ok) {
     delete state.settings.sessions[state.project.project];
     delete state.settings.sessionInfo[state.project.project];
@@ -266,12 +339,14 @@ export function newChat() {
 }
 
 export async function loadSession(id, { quiet = false } = {}) {
-  if (state.running) { notice("warn", "Stop the current request first."); return false; }
+  if (isRunning()) { notice("warn", "Stop the current request first."); return false; }
   if (!state.project?.ok || !has("sessions")) return false;
   const n = ++threadLoad;
+  const project = state.project.project;
+  const stale = () => n !== threadLoad || state.project?.project !== project || isRunning(project);
   try {
     const s = await bridgeJson(`/sessions/${encodeURIComponent(id)}?origin=${encodeURIComponent(pageKey())}`);
-    if (n !== threadLoad) return false;
+    if (stale()) return false;
     renderTranscript(s);
     shownWarnings.clear();
     state.settings.sessions = { ...(state.settings.sessions || {}), [state.project.project]: id };
@@ -282,7 +357,7 @@ export async function loadSession(id, { quiet = false } = {}) {
     emit("ctx");
     return true;
   } catch (err) {
-    if (n !== threadLoad) return false;
+    if (stale()) return false;
     if (!quiet) notice("bad", String(err.message || err));
     if (err.status === 404) {
       delete state.settings.sessions[state.project.project];
@@ -297,9 +372,15 @@ export async function loadSession(id, { quiet = false } = {}) {
 
 // Show the conversation that belongs to the current page's project.
 export async function syncThread() {
-  if (state.running) return;
   const p = state.project?.ok ? state.project.project : null;
-  if (!p) return;
+  showThread(p);
+  emit("buttons");
+  emit("ctx");
+  if (!p || isRunning(p)) return;
+  // Something is running here that this panel isn't following: show it.
+  if (state.project.busy && has("attach")) {
+    if (await attachRun()) return;
+  }
   const sid = currentSession() ?? null;
   if (state.thread.project === p && state.thread.sessionId === sid) return;
   if (sid) {
@@ -332,6 +413,7 @@ export async function openInEditor({ sessionId, prompt }) {
 export async function sendToEditor(text) {
   if (!String(text ?? "").trim()) { notice("", "Type the request first, then choose Send to VS Code."); return false; }
   await resolveProject();
+  if (isLiveSite()) { notice("warn", `${quip(state.project?.host ?? liveHost())} Choose its project folder first.`); openProjectForm(true); return false; }
   if (!state.project?.ok) { openProjectForm(true); return false; }
   const page = await refreshSelection();
   let prompt = buildPrompt({ request: text, items: state.items, page });

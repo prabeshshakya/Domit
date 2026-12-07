@@ -78,6 +78,7 @@ It prints a **token** (a long string of gibberish). Copy it. Leave this window o
 - **Show, don't tell:** paste or drop a screenshot or mockup into the chat.
 - **Nervous?** Turn on **Plan**. Claude explains what it'll do first and changes nothing until you click **Approve & run**.
 - **Changed your mind?** **Undo** puts everything back exactly as it was.
+- **On google.com?** DOMit edits code on *your* machine, not someone else's live site. It'll tease you a little and wait until you choose the project folder for that page.
 
 ## 🔐 Is it safe?
 

@@ -1,12 +1,13 @@
 // The message box: auto-growing input, Enter to send, attachments (paste, drop,
 // pick), the / command and @ file popup, Plan and Screenshots toggles.
 
-import { state, persist, on, emit, currentSession, editorName } from "./state.js";
+import { state, persist, on, emit, currentSession, editorName, isRunning } from "./state.js";
 import { bridgeJson, has } from "./bridge.js";
 import { $, h, truncate, formatTokens, formatCost, prettyModel, blobToDataUrl, debounce } from "./util.js";
 import { sendMessage, stop, COMMANDS, copyPrompt, sendToEditor, sessionCost } from "./run.js";
 import { pageKey } from "./page.js";
 import { notice } from "./chat.js";
+import { isLiveSite } from "./quips.js";
 
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_TEXT = 256 * 1024;
@@ -113,11 +114,12 @@ export function setComposerText(t) {
 }
 
 function updateButtons() {
-  els.send.hidden = state.running;
-  els.stop.hidden = !state.running;
-  els.send.title = state.project?.ok ? `Send to Claude in ${state.project.projectName} (Enter)` : "Send (Enter)";
+  const running = isRunning();
+  els.send.hidden = running;
+  els.stop.hidden = !running;
+  els.send.title = state.project?.ok && !isLiveSite() ? `Send to Claude in ${state.project.projectName} (Enter)` : "Send (Enter)";
   els.sendEditor.textContent = `Send to ${editorName()}`;
-  els.sendEditor.disabled = state.running || !state.bridge || !state.project?.ok;
+  els.sendEditor.disabled = running || !state.bridge || !state.project?.ok || isLiveSite();
 }
 
 function renderToggles() {

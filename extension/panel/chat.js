@@ -8,6 +8,11 @@ import { renderMarkdown } from "./markdown.js";
 const els = {};
 let stick = true; // follow new output unless the user scrolled up
 
+// One pane per project, so each project keeps its own conversation (and any request
+// still running in it) while the user looks at another tab. Key "" = no project.
+const panes = new Map(); // key -> { el, thread: { project, sessionId }, lastRun, stick, scroll }
+let pane = null;
+
 export function initChat() {
   els.thread = $("thread");
   els.welcome = $("welcome");
@@ -15,20 +20,47 @@ export function initChat() {
     const t = els.thread;
     stick = t.scrollHeight - t.scrollTop - t.clientHeight < 60;
   });
+  // state.thread and state.lastRun describe the pane on screen.
+  Object.defineProperty(state, "thread", { get: () => pane.thread, set: (v) => { pane.thread = v; }, configurable: true });
+  Object.defineProperty(state, "lastRun", { get: () => pane.lastRun, set: (v) => { pane.lastRun = v; }, configurable: true });
+  showThread(null);
+}
+
+export function paneFor(project) {
+  const key = project ?? "";
+  let p = panes.get(key);
+  if (!p) {
+    p = { el: h("div", { class: "thread-pane", hidden: true }), thread: { project: project ?? null, sessionId: undefined }, lastRun: null, stick: true, scroll: 0 };
+    els.thread.append(p.el);
+    panes.set(key, p);
+  }
+  return p;
+}
+
+// Show the pane for this project. Returns it.
+export function showThread(project) {
+  const next = paneFor(project);
+  if (next === pane) return next;
+  if (pane) { pane.stick = stick; pane.scroll = els.thread.scrollTop; pane.el.hidden = true; }
+  pane = next;
+  pane.el.hidden = false;
+  els.welcome.hidden = pane.el.childNodes.length > 0;
+  stick = pane.stick;
+  els.thread.scrollTop = stick ? els.thread.scrollHeight : pane.scroll;
+  return pane;
 }
 
 export function clearThread() {
-  if (!els.thread) return;
-  els.thread.replaceChildren(els.welcome);
+  if (!pane) return;
+  pane.el.replaceChildren();
   els.welcome.hidden = false;
   stick = true;
 }
 
-function append(node) {
-  if (!els.thread) return node;
-  els.welcome.hidden = true;
-  els.thread.append(node);
-  scrollToEnd();
+function append(node, target = pane) {
+  if (!target) return node;
+  target.el.append(node);
+  if (target === pane) { els.welcome.hidden = true; scrollToEnd(); }
   return node;
 }
 
@@ -39,7 +71,7 @@ export function scrollToEnd(force) {
 
 // A system line in the thread (connection problems, confirmations, command output).
 export function notice(kind, text, ...extra) {
-  if (!els.thread) { console.log(`[${kind}]`, text); return null; }
+  if (!pane) { console.log(`[${kind}]`, text); return null; }
   return append(h("div", { class: `notice ${kind || ""}`, role: kind === "bad" ? "alert" : undefined }, text, ...extra));
 }
 
@@ -73,7 +105,7 @@ const VERBS = {
 };
 
 export class Turn {
-  constructor({ live = true } = {}) {
+  constructor({ live = true, pane: target = pane } = {}) {
     this.el = h("div", { class: "msg assistant" });
     this.body = h("div", { class: "turn-body" });
     this.statusEl = h("div", { class: "status", hidden: true }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", { class: "status-text" }));
@@ -84,7 +116,7 @@ export class Turn {
     this.sawDelta = false;
     this.toolRows = new Map();
     this.live = live;
-    append(this.el);
+    append(this.el, target);
   }
 
   setStatus(text) {
