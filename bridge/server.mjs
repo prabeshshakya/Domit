@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { createResolver, looksLikeProject, expand } from "./resolve.mjs";
 import { pickFolder } from "./folder-picker.mjs";
 import { createSessionStore, CONTEXT_MARKER } from "./sessions.mjs";
-import { createUsageLog } from "./usage.mjs";
+import { createUsageLog, answeringModel } from "./usage.mjs";
 import { searchFiles } from "./files.mjs";
 
 const execFileP = promisify(execFile);
@@ -690,7 +690,7 @@ function runAgent(project, run, argv, prompt, send) {
         send({ type: "session", sessionId });
       } else if (m.type === "assistant") {
         if (m.message?.usage) lastUsage = m.message.usage;
-        if (m.message?.model) lastModel = m.message.model;
+        if (m.message?.model && !m.parent_tool_use_id) lastModel = m.message.model; // subagents don't count
         for (const c of m.message?.content ?? []) {
           if (c.type === "text" && c.text?.trim()) send({ type: "text", text: c.text.trim() });
           if (c.type === "tool_use" && c.name === "ExitPlanMode") {
@@ -719,13 +719,10 @@ function runAgent(project, run, argv, prompt, send) {
     child.on("close", (code) => {
       if (buf.trim()) handle(buf.trim());
       const ok = code === 0 && final && !final.is_error;
-      // Which model actually answered: modelUsage keys (authoritative), else the last message.
-      const usageByModel = final?.modelUsage ?? {};
-      const models = Object.keys(usageByModel);
-      const main = models.sort((a, b) => (usageByModel[b]?.outputTokens ?? 0) - (usageByModel[a]?.outputTokens ?? 0))[0] ?? lastModel;
+      const models = Object.keys(final?.modelUsage ?? {});
       const u = final?.usage ?? {};
       const stats = {
-        model: main ?? null,
+        model: answeringModel(lastModel, final?.modelUsage),
         models,
         turns: final?.num_turns,
         filesRead: [...filesRead],

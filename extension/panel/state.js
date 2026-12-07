@@ -12,6 +12,7 @@ export const DEFAULTS = {
   modelFamily: "",
   modelVersion: "latest",
   modelCustom: "",
+  planModel: "",     // model for plan runs; "" = same as the model above
   effort: "",
   budget: "",
   mcp: false,

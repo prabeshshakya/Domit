@@ -125,6 +125,15 @@ test("file search ranks file-name matches first", async () => {
 });
 
 // ---------- usage ----------
+test("the answering model is the last main-thread one, not the session's biggest", async () => {
+  const { answeringModel } = await import("../usage.mjs");
+  // Resumed conversation: modelUsage still dominated by earlier Opus turns.
+  const usage = { "claude-opus-5-5": { outputTokens: 9000 }, "claude-sonnet-5-5": { outputTokens: 40 } };
+  assert.equal(answeringModel("claude-sonnet-5-5", usage), "claude-sonnet-5-5");
+  assert.equal(answeringModel(null, usage), "claude-opus-5-5"); // fallback
+  assert.equal(answeringModel(null, undefined), null);
+});
+
 test("usage log aggregates by model and conversation", async () => {
   const { createUsageLog } = await import("../usage.mjs");
   const log = createUsageLog(path.join(tmp, "usage-state"));

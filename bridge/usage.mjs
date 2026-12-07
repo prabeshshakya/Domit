@@ -6,6 +6,15 @@ import path from "node:path";
 
 const DAY = 24 * 60 * 60 * 1000;
 
+// Which model answered a run. The last main-thread assistant message wins: on --resume,
+// the result's modelUsage can include models from earlier turns in the conversation, so
+// it is only a fallback (the key with the most output tokens).
+export function answeringModel(lastMainModel, modelUsage) {
+  if (lastMainModel) return lastMainModel;
+  const usage = modelUsage ?? {};
+  return Object.keys(usage).sort((a, b) => (usage[b]?.outputTokens ?? 0) - (usage[a]?.outputTokens ?? 0))[0] ?? null;
+}
+
 export function createUsageLog(stateDir) {
   const file = path.join(stateDir, "usage.jsonl");
 

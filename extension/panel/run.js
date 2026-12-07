@@ -8,7 +8,7 @@ import { h, truncate, shellQuote, formatTokens, formatCost, formatDuration, pret
 import { buildMessage, buildPrompt } from "./prompt.js";
 import { Turn, addUser, notice, clearThread, renderTranscript } from "./chat.js";
 import { renderChanges } from "./diff.js";
-import { modelChoice, familyOf, ranAsRequested, setModel, setEffort, EFFORT_LABELS } from "./models.js";
+import { modelChoice, familyOf, ranAsRequested, setModel, setPlanModel, setEffort, EFFORT_LABELS } from "./models.js";
 import { checkBridge, resolveProject, openProjectForm, setConn, renderProject } from "./project.js";
 import { pageKey, refreshSelection, captureSelections, afterFilesChanged, sendToPage } from "./page.js";
 
@@ -62,11 +62,12 @@ export async function sendMessage(raw, opts = {}) {
   setConn("busy", `${target.projectName}, working`);
   const turn = new Turn();
   turn.setStatus("Starting");
-  const ctx = { turn, target, requestedModel: modelChoice().model, config: null };
+  // Plan runs use the "Plan with" model; approving the plan sends a normal run on the main model.
+  const choice = modelChoice({ plan: permissionMode === "plan" });
+  const ctx = { turn, target, requestedModel: choice.model, config: null };
 
   try {
     const images = state.settings.shot && items.length ? await captureSelections() : [];
-    const choice = modelChoice();
     const res = await bridgeFetch("/edit", {
       method: "POST",
       body: JSON.stringify({
@@ -357,7 +358,7 @@ export async function copyPrompt(text) {
 export const COMMANDS = [
   { name: "new", alias: ["clear"], hint: "Start a new conversation" },
   { name: "plan", hint: "Plan first: review a plan before files change", arg: "[request]" },
-  { name: "model", hint: "Switch model: fable, opus, sonnet, haiku, default or an ID", arg: "<name>" },
+  { name: "model", hint: "Switch model: fable, opus, sonnet, haiku, default or an ID. /model plan <name> sets the planning model", arg: "[plan] <name>" },
   { name: "effort", hint: "Reasoning effort: low, medium, high, xhigh, max, default", arg: "<level>" },
   { name: "undo", hint: "Revert the last edit in this project" },
   { name: "diff", hint: "Show the diff of the last edit" },
@@ -384,6 +385,12 @@ export async function runCommand(text) {
       else { state.plan = !state.plan; emit("plan"); notice("", state.plan ? "Plan first is on: Claude proposes a plan and waits for your approval." : "Plan first is off."); }
       break;
     case "model": {
+      const pm = /^plan\b\s*(.*)$/i.exec(arg);
+      if (pm) {
+        if (!pm[1]) { notice("", `Plan model: ${state.settings.planModel || "same as the model"}. Use /model plan opus or /model plan default.`); break; }
+        notice("ok", `Plans now run on ${setPlanModel(pm[1])}.`);
+        break;
+      }
       if (!arg) { notice("", `Model: ${modelChoice().model ?? "your account default"}. Use /model sonnet, /model opus-… or /model default.`); break; }
       notice("ok", `Model set to ${setModel(arg)}.`);
       break;

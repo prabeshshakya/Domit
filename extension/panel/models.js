@@ -11,12 +11,14 @@ export function initModels() {
   Object.assign(els, {
     family: $("model-family"), version: $("model-version"), effort: $("model-effort"),
     custom: $("model-custom"), note: $("model-note"), summary: $("model-summary"),
+    plan: $("model-plan"),
   });
   const s = state.settings;
   els.family.onchange = () => { s.modelFamily = els.family.value; s.modelVersion = "latest"; persist(); renderModelControls(); };
   els.version.onchange = () => { s.modelVersion = els.version.value; persist(); renderModelControls(); };
   els.effort.onchange = () => { s.effort = els.effort.value; persist(); renderModelControls(); };
   els.custom.onchange = () => { s.modelCustom = els.custom.value.trim(); persist(); renderModelControls(); };
+  els.plan.onchange = () => { s.planModel = els.plan.value; persist(); renderModelControls(); };
   renderModelControls();
 }
 
@@ -62,6 +64,14 @@ export function renderModelControls() {
     ...state.catalog.efforts.map((e) => opt(e, EFFORT_LABELS[e] ?? e, s.effort === e)),
   );
 
+  // Plan with: a family alias, or any ID set through /model plan <id>.
+  const planLabel = s.planModel ? (familyOf(s.planModel)?.label ?? prettyModel(s.planModel)) : "";
+  els.plan.replaceChildren(
+    opt("", "Same as Model", !s.planModel),
+    ...state.catalog.families.map((f) => opt(f.family, f.label, s.planModel === f.family)),
+    ...(s.planModel && !familyOf(s.planModel) ? [opt(s.planModel, planLabel, true)] : []),
+  );
+
   const notes = [];
   let caution = false;
   if (family?.note) notes.push(family.note);
@@ -72,21 +82,32 @@ export function renderModelControls() {
   }
   if (fam === "fable") caution = true;
   if (fam === "custom") notes.push("Any model ID or alias Claude Code accepts. A [1m] suffix is allowed.");
+  if (s.planModel) notes.push(`Plan first runs on ${planLabel}. Approving the plan runs on ${modelLabel()}.`);
+  if (s.planModel === "fable") caution = true;
   els.note.textContent = notes.join(" ");
   els.note.hidden = !notes.length;
   els.note.classList.toggle("caution", caution);
 
   // Compact label on the toolbar button.
-  let label = "Default model";
-  if (fam === "custom") label = s.modelCustom || "Custom model";
-  else if (family) label = s.modelVersion !== "latest" ? prettyModel(s.modelVersion) : family.label;
+  let label = modelLabel();
+  if (s.planModel) label += ` · plans on ${planLabel}`;
   if (s.effort) label += ` · ${EFFORT_LABELS[s.effort] ?? s.effort}`;
   els.summary.textContent = label;
   els.summary.title = "Model and effort";
 }
 
-export function modelChoice() {
+function modelLabel() {
   const s = state.settings;
+  const family = familyOf(s.modelFamily);
+  if (s.modelFamily === "custom") return s.modelCustom || "Custom model";
+  if (family) return s.modelVersion !== "latest" ? prettyModel(s.modelVersion) : family.label;
+  return "Default model";
+}
+
+// { plan: true } for plan runs: the "Plan with" model, when one is set.
+export function modelChoice({ plan = false } = {}) {
+  const s = state.settings;
+  if (plan && s.planModel) return { model: s.planModel, effort: s.effort || undefined };
   const fam = s.modelFamily;
   let model;
   if (fam === "custom") model = s.modelCustom || undefined;
@@ -108,6 +129,15 @@ export function setModel(name) {
   persist();
   renderModelControls();
   return els.summary.textContent;
+}
+
+// For /model plan <name>. "default" or "same" goes back to the main model.
+export function setPlanModel(name) {
+  const n = String(name || "").trim();
+  state.settings.planModel = !n || n === "default" || n === "same" ? "" : n;
+  persist();
+  renderModelControls();
+  return state.settings.planModel ? (familyOf(n)?.label ?? prettyModel(n)) : "the same model";
 }
 
 export function setEffort(level) {
