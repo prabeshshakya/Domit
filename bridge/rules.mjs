@@ -4,10 +4,10 @@
 import os from "node:os";
 import path from "node:path";
 
-// A rule is a tool name, plus a command prefix for Bash ("npm test", "npx prettier").
-// Prefixes end up in --allowedTools, so they are limited to plain words.
+// A rule is a tool name, plus a command prefix for Bash ("npm test", "git push origin").
+// Prefixes end up in --allowedTools, so they are limited to plain words (at most four).
 const TOOL_RE = /^[\w.-]+$/;
-const PREFIX_RE = /^[\w.@:/=+-]+( [\w.@:/=+-]+)?$/;
+const PREFIX_RE = /^[\w.@:/=+-]+( [\w.@:/=+-]+){0,3}$/;
 // Anything that lets one command line run a second command, or redirect output.
 const SHELL_CONTROL_RE = /[;&|<>$()`\n\r]/;
 
@@ -36,6 +36,28 @@ export function ruleMatches(rule, tool, input = {}) {
 }
 
 export function ruleToAllowed(rule) { return rule.prefix ? `${rule.tool}(${rule.prefix}:*)` : rule.tool; }
+
+// Rules typed by the user, in Claude Code's own syntax: "WebFetch", "Bash(npm test:*)".
+// "Bash(npm test)" and "Bash(npm test *)" mean the same prefix. Returns null if it isn't one.
+export function parseRule(text) {
+  const t = String(text ?? "").trim();
+  const m = /^([\w.-]+)(?:\((.*)\))?$/.exec(t);
+  if (!m) return null;
+  if (m[2] === undefined) return validRule({ tool: m[1] }) ? { tool: m[1] } : null;
+  if (m[1] !== "Bash") return null; // path and domain patterns: not supported here yet
+  const prefix = m[2].trim().replace(/(:\*|\s+\*)$/, "").trim().replace(/\s+/g, " ");
+  const rule = { tool: m[1], prefix };
+  return validRule(rule) ? rule : null;
+}
+
+// For Ask and Deny rules: true if any part of the command starts with the prefix, so
+// "cd x && git push" still counts as git push. Erring toward a match is the safe side here.
+export function ruleHits(rule, tool, input = {}) {
+  if (rule.tool !== tool) return false;
+  if (!rule.prefix) return true;
+  const parts = String(input.command ?? "").split(/[;&|\n\r`]+|\$\(|\(|\)/).map((p) => p.trim().replace(/^(sudo|env|command|exec|nohup|time)\s+/, ""));
+  return parts.some((p) => p === rule.prefix || p.startsWith(rule.prefix + " "));
+}
 
 // Places the agent has no business in, whatever a page or a file tells it: the bridge's
 // own settings (projects.json holds commands the bridge runs) and credential stores.

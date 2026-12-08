@@ -23,7 +23,8 @@ import { pickFolder } from "./folder-picker.mjs";
 import { createSessionStore, CONTEXT_MARKER } from "./sessions.mjs";
 import { createUsageLog, answeringModel } from "./usage.mjs";
 import { searchFiles } from "./files.mjs";
-import { ruleFor, ruleMatches, ruleToAllowed, validRule, denyRules, winQuote, expandHook } from "./rules.mjs";
+import { ruleFor, ruleMatches, ruleHits, ruleToAllowed, parseRule, validRule, denyRules, winQuote, expandHook } from "./rules.mjs";
+import { createPermissionStore, RULE_LISTS } from "./permissions.mjs";
 
 const execFileP = promisify(execFile);
 const VERSION = "1.2.0";
@@ -109,9 +110,14 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const MODEL_RE = /^[\w.\-:/@]+(\[1m\])?$/;
 const NO_MCP_FILE = path.join(WORK_DIR, "no-mcp.json");
 const PERMISSION_MCP = fileURLToPath(new URL("./permission-mcp.mjs", import.meta.url));
-const PERMISSION_MODES = ["default", "acceptEdits", "plan"];
+// Modes, as in Claude Code: "ask" asks before edits too, "acceptEdits" lets edits through
+// ("default" is the same, from panels older than modes), "plan" changes nothing until the
+// plan is approved, and "auto" lets Claude Code's classifier approve actions it judges safe.
+const PERMISSION_MODES = ["default", "ask", "acceptEdits", "plan", "auto"];
+const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const ALLOW_FILE = path.join(STATE_DIR, "allow.json");
 const DENY_RULES = denyRules(STATE_DIR);
+const projectRules = createPermissionStore(STATE_DIR);
 const sessions = createSessionStore(STATE_DIR);
 const usageLog = createUsageLog(STATE_DIR);
 fs.writeFileSync(NO_MCP_FILE, JSON.stringify({ mcpServers: {} }));
@@ -175,6 +181,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/pick-folder") return pickFolderRoute(req, res);
     if (req.method === "POST" && url.pathname === "/revert") return revertRoute(req, res);
     if (req.method === "POST" && url.pathname === "/permission") return permissionRoute(req, res);
+    if (req.method === "GET" && url.pathname === "/permissions") return rulesRoute(req, res, url.searchParams.get("origin"));
+    if (req.method === "POST" && url.pathname === "/permissions") return saveRulesRoute(req, res);
     if (req.method === "GET" && url.pathname === "/diff") return diffRoute(req, res, url);
     if (req.method === "GET" && url.pathname === "/files") return filesRoute(req, res, url);
     if (req.method === "GET" && url.pathname === "/usage") return usageRoute(req, res, url);
@@ -342,7 +350,7 @@ function health(req, res) {
     roots: ROOTS,
     mapFile: MAP_FILE,
     busy: runs.size > 0,
-    features: ["file", "pick-folder", "chat", "diff", "sessions", "attachments", "permissions", "plan", "files", "usage", "attach"],
+    features: ["file", "pick-folder", "chat", "diff", "sessions", "attachments", "permissions", "plan", "files", "usage", "attach", "modes", "rules"],
   });
 }
 
@@ -388,7 +396,7 @@ async function edit(req, res) {
   if (!PERMISSION_MODES.includes(permissionMode)) return json(req, res, 400, { error: `Unknown permission mode: ${permissionMode}` });
 
   const run = {
-    permissionMode, child: null, cancelled: false, secret: crypto.randomBytes(18).toString("base64url"), pending: new Map(), allow: [], sessionId: null, send: null,
+    permissionMode, project, child: null, cancelled: false, secret: crypto.randomBytes(18).toString("base64url"), pending: new Map(), allow: [], ask: [], deny: [], sessionId: null, send: null,
     events: [], clients: new Set(), // everything sent so far, and every panel following along (see /attach)
   };
   runs.set(project, run);
@@ -444,28 +452,42 @@ async function edit(req, res) {
       prompt += "\n\n" + notes.join("\n\n") + "\n";
     }
 
-    // Tools the user already allowed for this conversation ("Always allow").
+    // The project's rules (Settings → Permissions, or "Always allow"), plus anything
+    // allowed in this conversation before rules were kept per project.
     const sessionId = body.sessionId && /^[\w-]+$/.test(body.sessionId) ? body.sessionId : null;
+    const rules = projectRules.get(project);
     const remembered = sessionId ? allowRules(sessionId) : [];
-    run.allow = [...remembered];
+    run.allow = [...rules.allow, ...remembered];
+    run.ask = rules.ask;
+    run.deny = rules.deny;
     run.sessionId = sessionId;
 
+    // In Ask mode edits go through the panel like everything else.
+    let baseTools = TOOLS.split(",").map((t) => t.trim()).filter(Boolean);
+    if (permissionMode === "ask") baseTools = baseTools.filter((t) => !EDIT_TOOLS.has(t));
     const argv = [
       "-p",
       "--output-format", "stream-json",
       "--verbose",
       "--include-partial-messages",
-      "--allowedTools", [TOOLS, ...remembered.map(ruleToAllowed)].join(","),
+      "--allowedTools", [...baseTools, ...run.allow.map(ruleToAllowed)].join(","),
       "--append-system-prompt-file", GUARDRAILS_FILE,
     ];
-    if (DENY_RULES.length) argv.push("--disallowedTools", ...DENY_RULES);
+    const denied = [...DENY_RULES, ...run.deny.map(ruleToAllowed)];
+    if (denied.length) argv.push("--disallowedTools", ...denied);
+    // Ask rules have no command-line flag: they go in through a settings file.
+    if (run.ask.length) {
+      const settingsFile = path.join(WORK_DIR, `settings-${id}.json`);
+      fs.writeFileSync(settingsFile, JSON.stringify({ permissions: { ask: run.ask.map(ruleToAllowed) } }), { mode: 0o600 });
+      argv.push("--settings", settingsFile);
+      run.settingsFile = settingsFile;
+    }
     if (written.dir) argv.push("--add-dir", written.dir);
     if (sessionId) argv.push("--resume", sessionId);
     // Always say which mode: a resumed session otherwise keeps the mode it was last in
     // (after Plan first that's "plan", where even allowed edits stop to ask).
-    const editsAllowed = /(^|,)\s*(Edit|MultiEdit|Write)\s*(,|$)/.test(TOOLS);
-    if (permissionMode !== "default") argv.push("--permission-mode", permissionMode);
-    else if (editsAllowed) argv.push("--permission-mode", "acceptEdits");
+    const editsAllowed = baseTools.some((t) => EDIT_TOOLS.has(t));
+    argv.push("--permission-mode", cliMode(permissionMode, editsAllowed));
     const model = typeof body.model === "string" && body.model ? body.model : MODEL;
     if (model) {
       if (!MODEL_RE.test(model)) throw new Error(`Not a model name: ${model}`);
@@ -498,8 +520,10 @@ async function edit(req, res) {
     send({ type: "config", model: model || "default", effort: body.effort || "model default", mcp: !!body.mcp, budget: budget > 0 ? budget : undefined, permissionMode });
 
     send({ type: "status", text: permissionMode === "plan" ? "Planning" : "Asking Claude" });
+    if (permissionMode === "auto" && !askPanel) send({ type: "warn", text: "Auto mode with \"Ask me before other tools run\" off: anything Auto won't approve on its own is refused." });
     const result = await runAgent(workspace, run, argv, prompt, send);
     for (const f of mcpFiles) fs.rmSync(f, { force: true });
+    if (run.settingsFile) fs.rmSync(run.settingsFile, { force: true });
 
     let changes = [];
     let untracked = []; // no git: what Claude says it edited (no diff or undo)
@@ -523,7 +547,6 @@ async function edit(req, res) {
       send({ type: "warn", text: "Saved in your project. This page loads code from the org, so the change appears after a deploy. Run Local Dev (sf lightning dev app), or add an afterEdit deploy command for this org in projects.json." });
     }
 
-    if (result.sessionId && run.allow.length) saveAllowRules(result.sessionId, run.allow);
     const usage = usageLog.record({
       project, sessionId: result.sessionId, model: result.stats?.model, ok: result.ok,
       inputTokens: result.stats?.inputTokens, cacheReadTokens: result.stats?.cacheReadTokens,
@@ -622,14 +645,21 @@ async function internalPermission(req, res) {
   if (run.permissionMode === "plan" && /^(Edit|MultiEdit|Write|NotebookEdit|Bash)$/.test(tool)) {
     return json(req, res, 200, { behavior: "deny", message: "Plan first is on: don't change anything yet. Finish the plan and present it with ExitPlanMode for the user to approve." });
   }
-  if (run.allow.some((r) => ruleMatches(r, tool, input))) return json(req, res, 200, { behavior: "allow", updatedInput: input });
+  // The project's rules: deny wins, then ask (always shows the card), then allow.
+  const deny = run.deny.find((r) => ruleHits(r, tool, input));
+  if (deny) return json(req, res, 200, { behavior: "deny", message: `A permission rule in DOMit denies ${ruleToAllowed(deny)}. Don't retry it; tell the user if you need it.` });
+  const mustAsk = run.ask.some((r) => ruleHits(r, tool, input));
+  if (!mustAsk && run.allow.some((r) => ruleMatches(r, tool, input))) return json(req, res, 200, { behavior: "allow", updatedInput: input });
 
   const pid = crypto.randomBytes(6).toString("hex");
   const decision = await new Promise((resolve) => {
     const timer = setTimeout(() => finish({ behavior: "deny", message: "No answer in the DOMit panel within 10 minutes." }), 10 * 60 * 1000);
     function finish(d) { clearTimeout(timer); run.pending.delete(pid); run.send?.({ type: "permission-closed", id: pid, decision: d.behavior }); resolve(d); }
-    run.pending.set(pid, { finish, tool, input });
-    run.send?.({ type: "permission", id: pid, tool, detail: permissionDetail(tool, input), input: previewInput(input) });
+    // "Always allow" is offered only when it would mean something: there is a safe rule
+    // for it, and no Ask rule that would keep asking anyway.
+    const always = !mustAsk && !!ruleFor(tool, input);
+    run.pending.set(pid, { finish, tool, input, always });
+    run.send?.({ type: "permission", id: pid, tool, detail: permissionDetail(tool, input), input: previewInput(input), always, mode: run.permissionMode });
     // The MCP server went away (agent stopped): stop waiting.
     res.on("close", () => { if (!res.writableFinished && run.pending.has(pid)) finish({ behavior: "deny", message: "Cancelled." }); });
   });
@@ -641,11 +671,12 @@ async function permissionRoute(req, res) {
   for (const run of runs.values()) {
     const p = run.pending.get(body.id);
     if (!p) continue;
+    // "Always allow" becomes a rule for the project, like Claude Code's "don't ask again".
     // No safe rule for this one (say, a command with shell syntax in it): allow it just this once.
-    const rule = body.decision === "always" ? ruleFor(p.tool, p.input) : null;
+    const rule = body.decision === "always" && p.always ? ruleFor(p.tool, p.input) : null;
     if (rule) {
       run.allow.push(rule);
-      if (run.sessionId) saveAllowRules(run.sessionId, run.allow);
+      try { projectRules.add(run.project, "allow", rule); } catch (err) { console.error(err); }
     }
     const allow = body.decision === "allow" || body.decision === "always";
     p.finish(allow ? { behavior: "allow" } : { behavior: "deny", message: body.message ? `The user denied this: ${String(body.message).slice(0, 500)}` : "The user denied this in the DOMit panel." });
@@ -654,7 +685,45 @@ async function permissionRoute(req, res) {
   json(req, res, 404, { error: "That request is no longer waiting." });
 }
 
-// Rules themselves (ruleFor, ruleMatches, …) live in rules.mjs.
+// Settings → Permissions: the project's allow / ask / deny lists, in Claude Code's syntax.
+async function rulesRoute(req, res, origin) {
+  const target = await projectFor(origin);
+  if (!target.ok) return json(req, res, 422, { error: target.reason, unresolved: true });
+  json(req, res, 200, rulesPayload(target));
+}
+async function saveRulesRoute(req, res) {
+  const body = (await readJson(req, 256 * 1024)) || {};
+  const target = await projectFor(body.origin);
+  if (!target.ok) return json(req, res, 422, { error: target.reason, unresolved: true });
+  if (body.expectProject && body.expectProject !== target.project) return json(req, res, 409, { error: "This page now belongs to another project. Reopen Permissions." });
+  const lists = {};
+  for (const k of RULE_LISTS) {
+    if (body[k] === undefined) continue;
+    if (!Array.isArray(body[k]) || body[k].length > 500) return json(req, res, 400, { error: `${k} must be a list` });
+    lists[k] = [];
+    for (const text of body[k]) {
+      const rule = parseRule(text);
+      if (!rule) return json(req, res, 400, { error: `Not a rule DOMit understands: ${String(text).slice(0, 200)}. Use a tool name such as WebFetch, or Bash(npm test:*).`, rule: String(text).slice(0, 200) });
+      lists[k].push(rule);
+    }
+  }
+  projectRules.set(target.project, lists);
+  json(req, res, 200, rulesPayload(target));
+}
+function rulesPayload(target) {
+  const rules = projectRules.get(target.project);
+  const out = { project: target.project, projectName: target.projectName, builtIn: { allow: TOOLS.split(",").map((t) => t.trim()).filter(Boolean), deny: DENY_RULES } };
+  for (const k of RULE_LISTS) out[k] = rules[k].map(ruleToAllowed);
+  return out;
+}
+function cliMode(mode, editsAllowed) {
+  if (mode === "plan" || mode === "auto" || mode === "acceptEdits") return mode;
+  if (mode === "ask") return "default";
+  return editsAllowed ? "acceptEdits" : "default"; // "default" from older panels
+}
+
+// Rules themselves (ruleFor, ruleMatches, …) live in rules.mjs. allow.json holds the
+// per-conversation "Always allow" choices from before rules were kept per project.
 function allowRules(sessionId) {
   try {
     const all = JSON.parse(fs.readFileSync(ALLOW_FILE, "utf8"));
@@ -662,17 +731,14 @@ function allowRules(sessionId) {
     return Array.isArray(list) ? list.filter(validRule) : [];
   } catch { return []; }
 }
-function saveAllowRules(sessionId, rules) {
-  if (sessionId === "__proto__") return;
-  let all = {};
-  try { all = JSON.parse(fs.readFileSync(ALLOW_FILE, "utf8")) || {}; } catch {}
-  const seen = new Set();
-  all[sessionId] = rules.filter((r) => { if (!validRule(r)) return false; const k = ruleToAllowed(r); if (seen.has(k)) return false; seen.add(k); return true; });
-  fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(ALLOW_FILE, JSON.stringify(all, null, 2) + "\n", { mode: 0o600 });
-}
 function permissionDetail(tool, input) {
   if (input.command) return String(input.command).slice(0, 2000);
+  // Ask mode: show what the edit does, not only where.
+  if (input.file_path && typeof input.old_string === "string" && typeof input.new_string === "string") {
+    const lines = (t, sign) => t.split("\n").slice(0, 12).map((l) => sign + l).join("\n");
+    return `${input.file_path}\n${lines(input.old_string, "- ")}\n${lines(input.new_string, "+ ")}`.slice(0, 2000);
+  }
+  if (input.file_path && typeof input.content === "string") return `${input.file_path}\n${input.content.split("\n").slice(0, 12).join("\n")}`.slice(0, 2000);
   if (input.file_path) return String(input.file_path);
   if (input.url) return String(input.url);
   if (input.pattern) return String(input.pattern);

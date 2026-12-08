@@ -15,6 +15,7 @@ import { initChat } from "./chat.js";
 import { initComposer } from "./composer.js";
 import { initHistory, refreshHistory } from "./history.js";
 import { initUsage, refreshUsage } from "./usage.js";
+import { initPermissions, refreshPermissions } from "./permissions.js";
 import { newChat, syncThread } from "./run.js";
 
 const els = {};
@@ -26,9 +27,9 @@ async function init() {
   Object.assign(els, {
     openSettings: $("open-settings"), settings: $("settings"), save: $("save-settings"),
     bridgeUrl: $("bridge-url"), token: $("bridge-token"), reload: $("opt-reload"), ask: $("opt-ask"),
-    budget: $("opt-budget"), mcp: $("opt-mcp"), newChat: $("new-chat"),
+    budget: $("opt-budget"), mcp: $("opt-mcp"), newChat: $("new-chat"), openPermissions: $("open-permissions"),
     tabs: { chat: $("tab-chat"), history: $("tab-history"), usage: $("tab-usage") },
-    views: { chat: $("view-chat"), history: $("view-history"), usage: $("view-usage") },
+    views: { chat: $("view-chat"), history: $("view-history"), usage: $("view-usage"), permissions: $("view-permissions") },
   });
 
   initChat();
@@ -38,6 +39,7 @@ async function init() {
   initComposer();
   initHistory();
   initUsage();
+  initPermissions();
   wire();
   fillSettings();
   if (!state.settings.token) toggleSettings(true);
@@ -53,6 +55,7 @@ async function init() {
 function wire() {
   els.openSettings.onclick = () => toggleSettings();
   els.newChat.onclick = () => { switchView("chat"); newChat(); };
+  els.openPermissions.onclick = () => { toggleSettings(false); switchView("permissions"); };
   els.save.onclick = async () => {
     const s = state.settings;
     s.bridgeUrl = els.bridgeUrl.value.trim().replace(/\/+$/, "") || "http://127.0.0.1:7777";
@@ -67,7 +70,7 @@ function wire() {
   for (const [name, tab] of Object.entries(els.tabs)) tab.onclick = () => switchView(name);
   document.querySelector(".tabs").addEventListener("keydown", (e) => {
     const names = Object.keys(els.tabs);
-    const i = names.indexOf(state.view);
+    const i = Math.max(0, names.indexOf(state.view));
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
       const next = names[(i + (e.key === "ArrowRight" ? 1 : -1) + names.length) % names.length];
@@ -81,6 +84,7 @@ function wire() {
     syncThread();
     if (state.view === "history") refreshHistory(true);
     if (state.view === "usage") refreshUsage();
+    if (state.view === "permissions") refreshPermissions();
   });
   on("page-changed", () => openProjectForm(false));
 }
@@ -107,9 +111,11 @@ function switchView(name) {
   state.view = name;
   for (const [n, v] of Object.entries(els.views)) {
     v.hidden = n !== name;
+    if (!els.tabs[n]) continue; // Permissions has no tab
     els.tabs[n].setAttribute("aria-selected", String(n === name));
     els.tabs[n].tabIndex = n === name ? 0 : -1;
   }
+  if (name === "permissions") refreshPermissions();
   if (name === "history") refreshHistory(true);
   if (name === "usage") refreshUsage();
   if (name === "chat") emit("focus-composer");

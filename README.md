@@ -76,7 +76,8 @@ It prints a **token** (a long string of gibberish). Copy it. Leave this window o
 - **Pick just a word:** hold <kbd>Alt</kbd> (<kbd>Option</kbd> on Mac) and click it.
 - **Stop picking:** press <kbd>Esc</kbd>. Your picks stay put.
 - **Show, don't tell:** paste or drop a screenshot or mockup into the chat.
-- **Nervous?** Turn on **Plan**. Claude explains what it'll do first and changes nothing until you click **Approve & run**.
+- **Pick how much it asks.** Press <kbd>Shift</kbd>+<kbd>Tab</kbd> in the message box (or click the mode chip) to switch between **Ask** (asks before every edit), **Accept edits** (the default), **Plan** (Claude explains first and changes nothing until you click **Approve & run**) and **Auto** (Claude Code's safety check approves routine stuff by itself).
+- **Tired of clicking Allow?** Type `/permissions` to say what's always allowed, always asked, or never allowed in this project.
 - **Changed your mind?** **Undo** puts everything back exactly as it was.
 - **On google.com?** DOMit edits code on *your* machine, not someone else's live site. It'll tease you a little and wait until you choose the project folder for that page.
 
@@ -85,7 +86,7 @@ It prints a **token** (a long string of gibberish). Copy it. Leave this window o
 Yes, it has good manners.
 
 - Everything runs **on your own computer**, with your own Claude sign-in.
-- Claude can read and edit your project's files. Anything bigger, like running a command, **asks you first** with **Allow** / **Deny**.
+- Claude can read and edit your project's files. Anything bigger, like running a command, **asks you first** with **Allow** / **Deny**, unless you allowed it in `/permissions` or turned on **Auto**. Your **Deny** rules hold even in Auto.
 - Every change can be undone, even after a restart.
 - The **Usage** tab shows what each request cost, so “just one more tweak” doesn't become a surprise bill.
 

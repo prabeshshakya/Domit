@@ -37,8 +37,9 @@
       <small>For stacks without hot reload, such as PHP, Django or Rails. HTML files opened from disk always reload.</small>
     </label>
     <label class="check"><input id="opt-ask" type="checkbox"> Ask me before other tools run
-      <small>Claude can read and edit files on its own. Anything else, such as a shell command, waits for Allow in this panel. Off: those are refused.</small>
+      <small>Anything your mode and rules don't already allow, such as a shell command, waits for Allow in this panel. Off: those are refused.</small>
     </label>
+    <button class="link" id="open-permissions" type="button">Mode and permission rules for this project…</button>
     <label>Spending cap per request (USD)
       <input id="opt-budget" type="number" min="0" step="0.25" placeholder="No cap">
       <small>Claude Code stops a request once it has spent this much.</small>
@@ -85,7 +86,7 @@
         <ul class="tips">
           <li><kbd>/</kbd> commands, <kbd>@</kbd> to mention a file</li>
           <li>Paste or drop images and files to attach them</li>
-          <li>Turn on <b>Plan</b> to review a plan before anything changes</li>
+          <li><kbd>Shift</kbd>+<kbd>Tab</kbd> switches mode: <b>Ask</b>, <b>Accept edits</b>, <b>Plan</b> or <b>Auto</b></li>
         </ul>
       </div>
     </div>
@@ -124,7 +125,7 @@
             <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M13.5 4.5a2.5 2.5 0 0 0-3.5 0L4.6 9.9a4 4 0 0 0 5.6 5.7l5.3-5.4 1.1 1.1-5.3 5.4a5.6 5.6 0 0 1-7.9-7.9L8.8 3.4a4 4 0 0 1 5.7 5.7l-5.4 5.3a2.4 2.4 0 0 1-3.4-3.4l5-4.9 1.1 1.1-5 4.9a.9.9 0 0 0 1.3 1.3l5.4-5.4a2.5 2.5 0 0 0 0-3.5z"/></svg>
           </button>
           <input type="file" id="file-input" multiple hidden>
-          <button class="chip-toggle" id="plan-toggle" type="button" aria-pressed="false" title="Plan first: Claude proposes a plan and waits for your approval before changing files">Plan</button>
+          <button class="chip-toggle mode-chip" id="mode-toggle" type="button" data-mode="acceptEdits">Accept edits</button>
           <label class="chip-toggle" title="Attach a screenshot of each selected item"><input id="opt-shot" type="checkbox"> Screenshots</label>
           <details class="model-pop" id="model-pop">
             <summary id="model-summary">Model</summary>
@@ -155,6 +156,15 @@
         <p class="ctx-status" id="ctx-status"></p>
       </form>
     </div>
+  </main>
+
+  <!-- Permissions (no tab: opened from Settings, /permissions or a prompt) -->
+  <main class="view list-view" id="view-permissions" aria-labelledby="permissions-heading" hidden>
+    <div class="view-head perm-head">
+      <button class="link" id="permissions-back" type="button">← Chat</button>
+      <h1 id="permissions-heading">Permissions <span class="muted" id="permissions-project"></span></h1>
+    </div>
+    <div id="permissions-body" class="perm-body"></div>
   </main>
 
   <!-- History -->

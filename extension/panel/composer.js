@@ -1,7 +1,7 @@
 // The message box: auto-growing input, Enter to send, attachments (paste, drop,
-// pick), the / command and @ file popup, Plan and Screenshots toggles.
+// pick), the / command and @ file popup, the permission mode and Screenshots toggles.
 
-import { state, persist, on, emit, currentSession, editorName, isRunning } from "./state.js";
+import { state, persist, on, emit, currentSession, editorName, isRunning, MODES, modeInfo, setMode } from "./state.js";
 import { bridgeJson, has } from "./bridge.js";
 import { $, h, truncate, formatTokens, formatCost, prettyModel, blobToDataUrl, debounce } from "./util.js";
 import { sendMessage, stop, COMMANDS, copyPrompt, sendToEditor, sessionCost } from "./run.js";
@@ -21,7 +21,7 @@ export function initComposer() {
   Object.assign(els, {
     form: $("composer"), input: $("request"), send: $("send"), stop: $("stop"),
     attach: $("attach"), fileInput: $("file-input"), attachments: $("attachments"), popup: $("popup"),
-    plan: $("plan-toggle"), shot: $("opt-shot"), copy: $("copy"), sendEditor: $("send-editor"), more: $("more"),
+    mode: $("mode-toggle"), shot: $("opt-shot"), copy: $("copy"), sendEditor: $("send-editor"), more: $("more"),
     ctx: $("ctx-status"), modelPop: $("model-pop"),
   });
 
@@ -48,7 +48,7 @@ export function initComposer() {
   els.attach.onclick = () => els.fileInput.click();
   els.fileInput.onchange = () => { addFiles([...els.fileInput.files]); els.fileInput.value = ""; };
 
-  els.plan.onclick = () => { state.plan = !state.plan; renderToggles(); };
+  els.mode.onclick = () => cycleMode();
   els.shot.checked = state.settings.shot;
   els.shot.onchange = async () => {
     if (els.shot.checked) {
@@ -65,7 +65,7 @@ export function initComposer() {
   });
 
   on("sent", clearComposer);
-  on("plan", renderToggles);
+  on("mode", renderToggles);
   on("buttons", updateButtons);
   on("ctx", renderContext);
   on("project", renderContext);
@@ -86,6 +86,12 @@ function onKeydown(e) {
     if (e.key === "ArrowUp") { e.preventDefault(); move(-1); return; }
     if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); choose(popup.index); return; }
     if (e.key === "Escape") { e.preventDefault(); closePopup(); return; }
+  }
+  // Shift+Tab cycles the permission mode, as in Claude Code.
+  if (e.key === "Tab" && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    cycleMode();
+    return;
   }
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
@@ -122,9 +128,18 @@ function updateButtons() {
   els.sendEditor.disabled = running || !state.bridge || !state.project?.ok || isLiveSite();
 }
 
+function cycleMode() {
+  const i = MODES.findIndex((m) => m.id === state.settings.mode);
+  setMode(MODES[(i + 1) % MODES.length].id);
+}
+
 function renderToggles() {
-  els.plan.setAttribute("aria-pressed", String(state.plan));
-  els.input.placeholder = state.plan ? "Describe what you want; Claude plans first…" : "Describe a change, or ask a question…";
+  const m = modeInfo(state.settings.mode);
+  els.mode.dataset.mode = m.id;
+  els.mode.textContent = m.label;
+  els.mode.setAttribute("aria-label", `Permission mode: ${m.title}. Click or press Shift+Tab to change.`);
+  els.mode.title = `${m.title}: ${m.hint}\nClick or Shift+Tab to switch: ${MODES.map((x) => x.label).join(" → ")}`;
+  els.input.placeholder = m.id === "plan" ? "Describe what you want; Claude plans first…" : "Describe a change, or ask a question…";
 }
 
 // ---------- context line under the composer ----------

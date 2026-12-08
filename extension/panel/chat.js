@@ -75,10 +75,12 @@ export function notice(kind, text, ...extra) {
   return append(h("div", { class: `notice ${kind || ""}`, role: kind === "bad" ? "alert" : undefined }, text, ...extra));
 }
 
-export function addUser({ text, items = [], attachments = [], mentions = [], plan = false }) {
+export function addUser({ text, items = [], attachments = [], mentions = [], plan = false, mode = "" }) {
   const bubble = h("div", { class: "msg user" });
   const meta = h("div", { class: "user-meta" });
   if (plan) meta.append(h("span", { class: "badge plan", text: "Plan first" }));
+  else if (mode === "auto") meta.append(h("span", { class: "badge plan", text: "Auto" }));
+  else if (mode === "ask") meta.append(h("span", { class: "badge plan", text: "Ask before edits" }));
   for (const it of items) {
     const d = it.desc;
     const label = it.kind === "text" ? `“${truncate(d.text, 30)}”` : truncate(d.label, 34);
@@ -225,7 +227,7 @@ export class Turn {
     this.group = null;
     const buttons = h("div", { class: "card-actions" });
     const card = h("div", { class: "card permission", role: "group", "aria-label": `Permission for ${ev.tool}` },
-      h("div", { class: "card-title" }, h("b", { text: ev.tool === "Bash" ? "Run a command?" : `Use ${ev.tool}?` })),
+      h("div", { class: "card-title" }, h("b", { text: ev.tool === "Bash" ? "Run a command?" : /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(ev.tool) ? "Edit this file?" : `Use ${ev.tool}?` })),
       ev.detail ? h("pre", { class: "card-detail", text: ev.detail }) : null,
       buttons);
     const btn = (label, cls, decision) => h("button", { type: "button", class: cls, text: label, onclick: async () => {
@@ -233,8 +235,10 @@ export class Turn {
       const ok = await decide(decision);
       if (!ok) for (const b of buttons.querySelectorAll("button")) b.disabled = false;
     } });
-    const always = ev.tool === "Bash" && ev.detail ? `Always allow \`${commandPrefix(ev.detail)}\`` : `Always allow ${ev.tool}`;
-    buttons.append(btn("Allow", "primary small", "allow"), btn(always.replace(/`/g, ""), "secondary small", "always"), btn("Deny", "secondary small", "deny"));
+    const always = ev.tool === "Bash" && ev.detail ? `Always allow ${commandPrefix(ev.detail)}` : `Always allow ${ev.tool}`;
+    const alwaysBtn = btn(always, "secondary small", "always");
+    alwaysBtn.title = "Saved as a rule for this project. Change it under /permissions.";
+    buttons.append(...[btn("Allow", "primary small", "allow"), ev.always === false ? null : alwaysBtn, btn("Deny", "secondary small", "deny")].filter(Boolean));
     this.permCards ??= new Map();
     this.permCards.set(ev.id, card);
     this.body.append(card);

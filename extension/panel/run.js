@@ -2,7 +2,7 @@
 // then show changed files, stats and follow-up actions. Also undo/revert, slash
 // commands, conversations and editor hand-off.
 
-import { state, persist, emit, editorName, currentSession, isRunning } from "./state.js";
+import { state, persist, emit, editorName, currentSession, isRunning, MODES, modeInfo, setMode, parseMode } from "./state.js";
 import { bridgeFetch, bridgeJson, post, streamNdjson, has } from "./bridge.js";
 import { h, truncate, shellQuote, formatTokens, formatCost, formatDuration, prettyModel } from "./util.js";
 import { buildMessage, buildPrompt } from "./prompt.js";
@@ -66,10 +66,12 @@ async function sendClaimed(ctx, text, opts) {
   const items = state.items;
   const mentions = [...state.mentions].filter((m) => text.includes("@" + m));
   const attachments = state.attachments.slice();
-  const permissionMode = opts.permissionMode ?? (state.plan ? "plan" : "default");
+  let permissionMode = opts.permissionMode ?? state.settings.mode;
+  // A bridge from before modes knows only "default" (accept edits) and "plan".
+  if (!has("modes") && permissionMode !== "plan") permissionMode = "default";
   const prompt = buildMessage({ request: text || "See the attached files.", items, page, mentions, firstInChat: !sessionId });
 
-  if (!opts.hideUser) addUser({ text: opts.displayText ?? text, items, attachments, mentions, plan: permissionMode === "plan" });
+  if (!opts.hideUser) addUser({ text: opts.displayText ?? text, items, attachments, mentions, plan: permissionMode === "plan", mode: permissionMode });
   emit("sent");
 
   const turn = new Turn();
@@ -199,7 +201,12 @@ function onEvent(ev, ctx) {
     case "plan":
       ctx.planShown = true;
       turn.plan(ev.plan, {
-        approve: () => queue(ctx, () => sendMessage("The plan is approved. Implement it.", { permissionMode: "default", noCommands: true, displayText: "Approved the plan." })),
+        // Approving leaves Plan for the mode you were in before (Accept edits, Ask or Auto).
+        approve: () => queue(ctx, () => {
+          const next = state.settings.mode === "plan" ? (state.settings.lastMode || "acceptEdits") : state.settings.mode;
+          if (state.settings.mode === "plan") setMode(next);
+          return sendMessage("The plan is approved. Implement it.", { permissionMode: next, noCommands: true, displayText: "Approved the plan." });
+        }),
         revise: (fb) => queue(ctx, () => sendMessage(fb, { permissionMode: "plan", noCommands: true })),
       });
       break;
@@ -440,6 +447,8 @@ export async function copyPrompt(text) {
 export const COMMANDS = [
   { name: "new", alias: ["clear"], hint: "Start a new conversation" },
   { name: "plan", hint: "Plan first: review a plan before files change", arg: "[request]" },
+  { name: "mode", hint: "Permission mode: ask, edits, plan or auto (Shift+Tab cycles)", arg: "[mode]" },
+  { name: "permissions", alias: ["allowed-tools", "rules"], hint: "Allow, ask and deny rules for this project" },
   { name: "model", hint: "Switch model: fable, opus, sonnet, haiku, default or an ID. /model plan <name> sets the planning model", arg: "[plan] <name>" },
   { name: "effort", hint: "Reasoning effort: low, medium, high, xhigh, max, default", arg: "<level>" },
   { name: "undo", hint: "Revert the last edit in this project" },
@@ -464,8 +473,25 @@ export async function runCommand(text) {
     case "new": newChat(); break;
     case "plan":
       if (arg) { emit("sent"); await sendMessage(arg, { permissionMode: "plan", noCommands: true }); }
-      else { state.plan = !state.plan; emit("plan"); notice("", state.plan ? "Plan first is on: Claude proposes a plan and waits for your approval." : "Plan first is off."); }
+      else {
+        const on = state.settings.mode !== "plan";
+        setMode(on ? "plan" : state.settings.lastMode || "acceptEdits");
+        notice("", on ? "Plan first is on: Claude proposes a plan and waits for your approval." : `Plan first is off. Mode: ${modeInfo(state.settings.mode).title}.`);
+      }
       break;
+    case "mode": {
+      if (!arg) {
+        notice("", `Mode: ${modeInfo(state.settings.mode).title}. ${modeInfo(state.settings.mode).hint}`, h("ul", { class: "help-list" }, ...MODES.map((m) =>
+          h("li", {}, h("code", { text: `/mode ${m.id === "acceptEdits" ? "edits" : m.id}` }), " ", m.hint))));
+        break;
+      }
+      const id = parseMode(arg);
+      if (!id) { notice("bad", `Unknown mode "${arg}". Use ask, edits, plan or auto.`); break; }
+      const m = setMode(id);
+      notice("ok", `${m.title}. ${m.hint}`);
+      break;
+    }
+    case "permissions": emit("view", "permissions"); break;
     case "model": {
       const pm = /^plan\b\s*(.*)$/i.exec(arg);
       if (pm) {

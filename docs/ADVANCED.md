@@ -124,9 +124,18 @@ The **Chat** tab is a normal conversation. Each message continues the current co
 - **Selection.** Picked elements and text ranges go with your next message as `[1]`, `[2]`…, with all the source hints below. They stay selected until you clear them.
 - **Attachments.** Paste, drop, or use the paperclip to attach images (PNG, JPEG, WebP, GIF up to 5 MB, such as a mockup or a screenshot of a bug) and text or code files (up to 256 KB). Claude reads them as files. **Screenshots** also attaches a crop of each picked item.
 - **`@` mentions.** Type `@` to search the project's files (git's list, or a folder walk without git) and add them as context.
-- **`/` commands.** `/new`, `/plan [request]`, `/model <name>`, `/model plan <name>`, `/effort <level>`, `/undo`, `/diff`, `/history`, `/usage`, `/cost`, `/pick`, `/copy <request>`, `/vscode <request>`, `/help`. Enter sends, Shift+Enter adds a line.
-- **Plan first.** Turn on **Plan** (or use `/plan …`) and Claude runs in plan mode: it reads the code and presents a plan card, and file edits and commands are refused until you choose **Approve & run**. **Keep planning** sends your feedback and asks for a revised plan.
-- **Permission prompts.** Claude can read, search and edit files on its own (`--tools`). Anything else, such as a shell command that changes something or a web fetch, appears as a card with **Allow**, **Always allow** (for that tool, or that command prefix such as `npm test`, in this conversation) and **Deny**. Unanswered prompts are denied after 10 minutes. Turn off "Ask me before other tools run" in Settings to refuse them without asking.
+- **`/` commands.** `/new`, `/plan [request]`, `/mode [ask|edits|plan|auto]`, `/permissions`, `/model <name>`, `/model plan <name>`, `/effort <level>`, `/undo`, `/diff`, `/history`, `/usage`, `/cost`, `/pick`, `/copy <request>`, `/vscode <request>`, `/help`. Enter sends, Shift+Enter adds a line.
+- **Modes.** The chip next to the paperclip shows the permission mode. Click it or press <kbd>Shift</kbd>+<kbd>Tab</kbd> in the message box to cycle, as in Claude Code:
+  - **Ask**: Claude asks before every edit (the card shows the change) and every command.
+  - **Accept edits** (the default): Claude reads and edits files on its own and asks before commands.
+  - **Plan**: Claude reads the code and presents a plan card; edits and commands are refused until you choose **Approve & run**, which goes back to the mode you were in before. **Keep planning** sends your feedback and asks for a revised plan. `/plan …` sends one message in Plan.
+  - **Auto**: Claude Code's own auto mode (`--permission-mode auto`). Its safety check approves routine actions and blocks risky ones without asking; what it won't decide comes to the panel. Your Ask and Deny rules still apply. Needs a Claude Code version and plan with auto mode.
+- **Permission prompts.** Anything your mode and rules don't already allow appears as a card with **Allow**, **Always allow** (that tool, or that command prefix such as `npm test`, for this project) and **Deny**. Unanswered prompts are denied after 10 minutes. Turn off "Ask me before other tools run" in Settings to refuse them without asking.
+- **Permission rules.** `/permissions` (or Settings → *Mode and permission rules*) shows the mode and this project's rules, in Claude Code's syntax: a tool name (`WebFetch`, `Edit`) or a command prefix (`Bash(npm test:*)`, up to four words).
+  - **Allow** runs without asking. **Always allow** on a card adds here.
+  - **Ask** always asks, even in Auto or when also allowed.
+  - **Deny** never runs, and Claude is told why. A deny or ask rule also catches the command inside a chain such as `cd app && git push`.
+  - Rules are passed to Claude Code (`--allowedTools`, `--disallowedTools`, and a per-request `--settings` file for Ask) and checked again by the bridge. They're kept per project in `~/.domit/permissions.json`. The built-in deny list (DOMit's settings, credential folders, shell start-up files) always applies.
 - **Changed files and diffs.** After an edit, the turn lists each changed file. Expand one to see its diff; **Revert** restores just that file, **Revert all** or **Undo** restores the whole edit. Undo history survives bridge restarts (it's kept in `~/.domit/history/`, and the snapshots are pinned under `refs/domit/` in your repo so `git gc` keeps them; the last 50 are kept).
 - **History.** The **History** tab lists Claude Code's own conversations for this repo, including ones started in the terminal or VS Code, grouped by date and searchable. Open one to continue it here, rename it, or remove it from the list (the conversation file is kept).
 - **Usage.** The **Usage** tab shows cost, tokens in and out, cache hit rate and files changed for this project or all projects, today, 7 or 30 days, or all time, with a per-day chart and breakdowns by model and conversation. The line under the message box shows the current conversation's context size and cost so far. Usage is recorded for requests sent from the panel, in `~/.domit/usage.jsonl`.
@@ -265,7 +274,7 @@ An AI that edits your code should have good manners. Here's how this one stays o
 - Runs, undo history and conversation history are kept per project, so two projects can be edited at the same time without mixing up.
 - Before each edit the bridge writes a git tree snapshot using a temporary index. Your staged changes, stash and commits are untouched.
 - **Undo** restores only the files the last edit changed and deletes files it created. If you edited one of those files by hand afterwards, it asks before overwriting.
-- The agent's default tools can read, search and edit files. Anything else needs your **Allow** in the panel each time, or a tool you add with `--tools`. "Always allow" choices are remembered per conversation in `~/.domit/allow.json`. For shell commands the choice covers a plain command prefix (`npm test`); a command that chains, pipes or redirects (`npm test; …`) always asks again.
+- The agent's default tools can read, search and edit files (in Ask mode, edits ask too). Anything else needs your **Allow** in the panel, a rule under `/permissions`, or a tool you add with `--tools`. "Always allow" choices become Allow rules for the project in `~/.domit/permissions.json` (older per-conversation choices in `~/.domit/allow.json` still apply). For shell commands an Allow rule covers a plain command prefix (`npm test`); a command that chains, pipes or redirects (`npm test; …`) always asks again. Deny and Ask rules match any part of such a chain.
 - Permission requests reach the bridge through a small MCP server it starts for each request (`permission-mcp.mjs`). It talks to `/internal/permission` on 127.0.0.1 with a random per-request secret; web pages can't call it, and the panel answers through the normal token-protected `/permission` route.
 - The **Choose folder…** dialog runs on your machine only when the panel asks for it, and only the path you pick is returned.
 - Undo needs git. Without git, edits still work, the panel lists the files Claude edited, and it says Undo is off.
@@ -293,7 +302,8 @@ bridge/resolve.mjs         page address (http or file://) → project folder
 bridge/folder-picker.mjs   native folder dialog (macOS, Linux, Windows)
 bridge/sessions.mjs        reads Claude Code's conversation files for History
 bridge/permission-mcp.mjs  stdio MCP server Claude Code asks for permission prompts
-bridge/rules.mjs           "Always allow" rules, paths the agent is denied, command-line quoting
+bridge/rules.mjs           permission rule syntax and matching, paths the agent is denied, command-line quoting
+bridge/permissions.mjs     per-project Allow / Ask / Deny rules (~/.domit/permissions.json)
 bridge/files.mjs           project file list and fuzzy search for @ mentions
 bridge/usage.mjs           token and cost log for the Usage tab
 bridge/test/               node --test suite (cd bridge && npm test)
@@ -317,6 +327,7 @@ All routes need the token and an extension origin, except `/internal/permission`
 | `POST /pick-folder` · `GET /recent-projects` | Native folder dialog · recently used folders |
 | `POST /edit` | Run a message; streams NDJSON events (`delta`, `tool`, `permission`, `plan`, `done`, …) |
 | `POST /cancel` · `POST /permission` | Stop the run · answer a permission prompt |
+| `GET /permissions?origin=` · `POST /permissions` | This project's Allow / Ask / Deny rules · replace them |
 | `GET /diff?runId=` · `POST /revert` · `POST /undo` | Diff of an edit · revert some or all of its files · revert the last edit |
 | `GET /sessions` · `GET /sessions/:id` · `POST /sessions/:id/title` · `POST /sessions/:id/hide` | History |
 | `GET /files?q=` · `GET /usage` | `@` file search · usage totals |
